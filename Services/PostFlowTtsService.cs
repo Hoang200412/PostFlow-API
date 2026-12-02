@@ -120,22 +120,16 @@ public class PostFlowTtsService : ITtsService
         }
 
         return await query
-            .OrderBy(v => v.SortOrder)
-            .ThenBy(v => v.Name)
+            .OrderByDescending(v => v.IsDefault)
+            .ThenBy(v => v.CreatedAt)
             .Select(v => new TtsVoiceInfo(
                 v.Id,
                 v.VoiceId,
                 v.Name,
                 v.Gender,
-                v.Language,
-                v.Accent,
-                v.Provider,
-                v.SampleText,
-                v.SampleAudioObjectKey,
                 v.SampleAudioUrl,
                 v.IsActive,
-                v.IsDefault,
-                v.SortOrder))
+                v.IsDefault))
             .ToListAsync(cancellationToken);
     }
 

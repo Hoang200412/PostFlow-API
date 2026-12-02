@@ -9,15 +9,9 @@ public record TtsVoiceInfo(
     string VoiceId,
     string Name,
     string Gender,
-    string Language,
-    string Accent,
-    string Provider,
-    string SampleText,
-    string? SampleAudioObjectKey,
     string? SampleAudioUrl,
     bool IsActive,
-    bool IsDefault,
-    int SortOrder);
+    bool IsDefault);
 
 public interface ITtsService
 {

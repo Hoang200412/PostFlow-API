@@ -15,19 +15,6 @@ public class UpsertTtsVoiceRequest
     [MaxLength(20)]
     public string Gender { get; set; } = "female";
 
-    [MaxLength(50)]
-    public string Language { get; set; } = "Tiếng Việt";
-
-    [MaxLength(100)]
-    public string Accent { get; set; } = "Tiếng Việt chuẩn";
-
-    [MaxLength(50)]
-    public string Provider { get; set; } = "Kokoro TTS";
-
-    [MaxLength(300)]
-    public string? SampleText { get; set; }
-
     public bool IsActive { get; set; } = true;
     public bool IsDefault { get; set; } = false;
-    public int SortOrder { get; set; } = 0;
 }

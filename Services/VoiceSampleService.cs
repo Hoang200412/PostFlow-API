@@ -38,10 +38,7 @@ public class VoiceSampleService : IVoiceSampleService
 
     public async Task<TtsVoice> GenerateAndSaveSampleAsync(TtsVoice voice, CancellationToken cancellationToken = default)
     {
-        var sampleText = string.IsNullOrWhiteSpace(voice.SampleText)
-            ? $"Xin chào, tôi là {voice.Name}."
-            : voice.SampleText.Trim();
-
+        var sampleText = $"Xin chào, tôi là {voice.Name}.";
         var tempFile = Path.Combine(Path.GetTempPath(), $"voice_sample_{voice.VoiceId}_{Guid.NewGuid():N}.mp3");
         try
         {
@@ -62,11 +59,7 @@ public class VoiceSampleService : IVoiceSampleService
 
             var url = await _storageService.GeneratePresignedDownloadUrlAsync(objectKey, 24 * 365);
 
-            voice.SampleText = sampleText;
-            voice.SampleAudioObjectKey = objectKey;
             voice.SampleAudioUrl = url;
-            voice.UpdatedAt = DateTime.UtcNow;
-
             await _dbContext.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Đã tạo audio mẫu R2 cho giọng {VoiceId}: {Url}", voice.VoiceId, url);
             return voice;
@@ -81,7 +74,8 @@ public class VoiceSampleService : IVoiceSampleService
     {
         var missingVoices = await _dbContext.TtsVoices
             .Where(v => string.IsNullOrEmpty(v.SampleAudioUrl))
-            .OrderBy(v => v.SortOrder)
+            .OrderByDescending(v => v.IsDefault)
+            .ThenBy(v => v.CreatedAt)
             .ToListAsync(cancellationToken);
 
         if (missingVoices.Count == 0)

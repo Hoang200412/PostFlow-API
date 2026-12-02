@@ -407,102 +407,12 @@ namespace PostFlow.Data
             {
                 var now = DateTime.UtcNow;
                 context.TtsVoices.AddRange(
-                    new TtsVoice
-                    {
-                        Id = "voice_diem_trinh",
-                        VoiceId = "diem_trinh",
-                        Name = "Diễm Trinh",
-                        Gender = "female",
-                        Language = "Tiếng Việt",
-                        Accent = "Tự nhiên, mặc định",
-                        Provider = "Kokoro TTS",
-                        SampleText = "Xin chào, tôi là Diễm Trinh.",
-                        IsActive = true,
-                        IsDefault = true,
-                        SortOrder = 1,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    },
-                    new TtsVoice
-                    {
-                        Id = "voice_mai_linh",
-                        VoiceId = "mai_linh",
-                        Name = "Mai Linh",
-                        Gender = "female",
-                        Language = "Tiếng Việt",
-                        Accent = "Trẻ trung, rõ ràng",
-                        Provider = "Kokoro TTS",
-                        SampleText = "Xin chào, tôi là Mai Linh.",
-                        IsActive = true,
-                        IsDefault = false,
-                        SortOrder = 2,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    },
-                    new TtsVoice
-                    {
-                        Id = "voice_ngoc_huyen",
-                        VoiceId = "ngoc_huyen",
-                        Name = "Ngọc Huyền",
-                        Gender = "female",
-                        Language = "Tiếng Việt",
-                        Accent = "Truyền cảm, nhẹ nhàng",
-                        Provider = "Kokoro TTS",
-                        SampleText = "Xin chào, tôi là Ngọc Huyền.",
-                        IsActive = true,
-                        IsDefault = false,
-                        SortOrder = 3,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    },
-                    new TtsVoice
-                    {
-                        Id = "voice_hung_thinh",
-                        VoiceId = "hung_thinh",
-                        Name = "Hùng Thịnh",
-                        Gender = "male",
-                        Language = "Tiếng Việt",
-                        Accent = "Trầm ấm, chững chạc",
-                        Provider = "Kokoro TTS",
-                        SampleText = "Xin chào, tôi là Hùng Thịnh.",
-                        IsActive = true,
-                        IsDefault = false,
-                        SortOrder = 4,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    },
-                    new TtsVoice
-                    {
-                        Id = "voice_manh_dung",
-                        VoiceId = "manh_dung",
-                        Name = "Mạnh Dũng",
-                        Gender = "male",
-                        Language = "Tiếng Việt",
-                        Accent = "Dứt khoát, năng lượng",
-                        Provider = "Kokoro TTS",
-                        SampleText = "Xin chào, tôi là Mạnh Dũng.",
-                        IsActive = true,
-                        IsDefault = false,
-                        SortOrder = 5,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    },
-                    new TtsVoice
-                    {
-                        Id = "voice_tuan_ngoc",
-                        VoiceId = "tuan_ngoc",
-                        Name = "Tuấn Ngọc",
-                        Gender = "male",
-                        Language = "Tiếng Việt",
-                        Accent = "Tự nhiên, kể chuyện",
-                        Provider = "Kokoro TTS",
-                        SampleText = "Xin chào, tôi là Tuấn Ngọc.",
-                        IsActive = true,
-                        IsDefault = false,
-                        SortOrder = 6,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    }
+                    new TtsVoice { Id = "voice_diem_trinh", VoiceId = "diem_trinh", Name = "Diễm Trinh", Gender = "female", IsActive = true, IsDefault = true, CreatedAt = now },
+                    new TtsVoice { Id = "voice_mai_linh", VoiceId = "mai_linh", Name = "Mai Linh", Gender = "female", IsActive = true, IsDefault = false, CreatedAt = now.AddSeconds(1) },
+                    new TtsVoice { Id = "voice_ngoc_huyen", VoiceId = "ngoc_huyen", Name = "Ngọc Huyền", Gender = "female", IsActive = true, IsDefault = false, CreatedAt = now.AddSeconds(2) },
+                    new TtsVoice { Id = "voice_hung_thinh", VoiceId = "hung_thinh", Name = "Hùng Thịnh", Gender = "male", IsActive = true, IsDefault = false, CreatedAt = now.AddSeconds(3) },
+                    new TtsVoice { Id = "voice_manh_dung", VoiceId = "manh_dung", Name = "Mạnh Dũng", Gender = "male", IsActive = true, IsDefault = false, CreatedAt = now.AddSeconds(4) },
+                    new TtsVoice { Id = "voice_tuan_ngoc", VoiceId = "tuan_ngoc", Name = "Tuấn Ngọc", Gender = "male", IsActive = true, IsDefault = false, CreatedAt = now.AddSeconds(5) }
                 );
                 context.SaveChanges();
             }

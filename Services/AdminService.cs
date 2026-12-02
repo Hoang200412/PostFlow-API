@@ -293,8 +293,8 @@ namespace PostFlow.Services
         {
             return await _context.TtsVoices
                 .AsNoTracking()
-                .OrderBy(v => v.SortOrder)
-                .ThenBy(v => v.Name)
+                .OrderByDescending(v => v.IsDefault)
+                .ThenBy(v => v.CreatedAt)
                 .ToListAsync();
         }
 
@@ -311,23 +311,15 @@ namespace PostFlow.Services
                 await ClearDefaultVoiceAsync();
             }
 
-            var name = request.Name.Trim();
-            var now = DateTime.UtcNow;
             var voice = new TtsVoice
             {
                 Id = Guid.NewGuid().ToString("N"),
                 VoiceId = voiceId,
-                Name = name,
+                Name = request.Name.Trim(),
                 Gender = string.IsNullOrWhiteSpace(request.Gender) ? "female" : request.Gender.Trim().ToLowerInvariant(),
-                Language = string.IsNullOrWhiteSpace(request.Language) ? "Tiếng Việt" : request.Language.Trim(),
-                Accent = string.IsNullOrWhiteSpace(request.Accent) ? "Tiếng Việt chuẩn" : request.Accent.Trim(),
-                Provider = string.IsNullOrWhiteSpace(request.Provider) ? "Kokoro TTS" : request.Provider.Trim(),
-                SampleText = string.IsNullOrWhiteSpace(request.SampleText) ? $"Xin chào, tôi là {name}." : request.SampleText.Trim(),
                 IsActive = request.IsActive,
                 IsDefault = request.IsDefault,
-                SortOrder = request.SortOrder,
-                CreatedAt = now,
-                UpdatedAt = now
+                CreatedAt = DateTime.UtcNow
             };
 
             _context.TtsVoices.Add(voice);
@@ -362,18 +354,11 @@ namespace PostFlow.Services
                 await ClearDefaultVoiceAsync();
             }
 
-            var name = request.Name.Trim();
             voice.VoiceId = newVoiceId;
-            voice.Name = name;
+            voice.Name = request.Name.Trim();
             voice.Gender = string.IsNullOrWhiteSpace(request.Gender) ? voice.Gender : request.Gender.Trim().ToLowerInvariant();
-            voice.Language = string.IsNullOrWhiteSpace(request.Language) ? voice.Language : request.Language.Trim();
-            voice.Accent = string.IsNullOrWhiteSpace(request.Accent) ? voice.Accent : request.Accent.Trim();
-            voice.Provider = string.IsNullOrWhiteSpace(request.Provider) ? voice.Provider : request.Provider.Trim();
-            voice.SampleText = string.IsNullOrWhiteSpace(request.SampleText) ? $"Xin chào, tôi là {name}." : request.SampleText.Trim();
             voice.IsActive = request.IsActive;
             voice.IsDefault = request.IsDefault;
-            voice.SortOrder = request.SortOrder;
-            voice.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
             return voice;
@@ -413,7 +398,6 @@ namespace PostFlow.Services
             foreach (var v in currentDefaults)
             {
                 v.IsDefault = false;
-                v.UpdatedAt = DateTime.UtcNow;
             }
         }
     }

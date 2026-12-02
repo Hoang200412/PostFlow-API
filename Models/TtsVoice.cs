@@ -26,31 +26,12 @@ public class TtsVoice
     [MaxLength(20)]
     public string Gender { get; set; } = "female";
 
-    [MaxLength(50)]
-    public string Language { get; set; } = "Tiếng Việt";
-
-    [MaxLength(100)]
-    public string Accent { get; set; } = "Tiếng Việt chuẩn";
-
-    [MaxLength(50)]
-    public string Provider { get; set; } = "Kokoro TTS";
-
-    /// <summary>Câu mẫu dùng để nghe thử giọng (vd: "Xin chào, tôi là Diễm Trinh.").</summary>
-    [MaxLength(300)]
-    public string SampleText { get; set; } = string.Empty;
-
-    /// <summary>Object key của file audio mẫu trên Cloudflare R2 (vd: audio/voices/diem_trinh.mp3).</summary>
-    [MaxLength(500)]
-    public string? SampleAudioObjectKey { get; set; }
-
     /// <summary>URL công khai của file audio mẫu trên Cloudflare R2 để nghe thử trực tiếp.</summary>
     [MaxLength(1000)]
     public string? SampleAudioUrl { get; set; }
 
     public bool IsActive { get; set; } = true;
     public bool IsDefault { get; set; } = false;
-    public int SortOrder { get; set; } = 0;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

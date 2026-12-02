@@ -313,7 +313,7 @@ namespace PostFlow.Data
             {
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => e.VoiceId).IsUnique();
-                entity.HasIndex(e => new { e.IsActive, e.SortOrder });
+                entity.HasIndex(e => new { e.IsActive, e.IsDefault, e.CreatedAt });
             });
         }
 
