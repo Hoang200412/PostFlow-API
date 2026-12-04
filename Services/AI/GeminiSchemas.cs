@@ -24,15 +24,16 @@ namespace PostFlow.Services.AI
         private static Dictionary<string, object> StrEnum(params string[] values) =>
             new() { ["type"] = "STRING", ["format"] = "enum", ["enum"] = values };
 
-        private static Dictionary<string, object> ArrayOf(object items, bool nullable = false)
+        private static Dictionary<string, object> ArrayOf(object items, bool nullable = false, string? description = null)
         {
             var schema = new Dictionary<string, object> { ["type"] = "ARRAY", ["items"] = items };
+            if (description != null) schema["description"] = description;
             if (nullable) schema["nullable"] = true;
             return schema;
         }
 
         private static Dictionary<string, object> Obj(
-            Dictionary<string, object> properties, string[] required, bool nullable = false)
+            Dictionary<string, object> properties, string[] required, bool nullable = false, string? description = null)
         {
             var schema = new Dictionary<string, object>
             {
@@ -40,6 +41,7 @@ namespace PostFlow.Services.AI
                 ["properties"] = properties,
                 ["required"] = required
             };
+            if (description != null) schema["description"] = description;
             if (nullable) schema["nullable"] = true;
             return schema;
         }
@@ -73,13 +75,13 @@ namespace PostFlow.Services.AI
                 ["suffix"] = Str(nullable: true),
                 ["label"] = Str(),
                 ["description"] = Str(nullable: true)
-            }, new[] { "value", "label" }, nullable: true);
+            }, new[] { "value", "label" }, nullable: true, description: "BẮT BUỘC điền đầy đủ khi type='metric-highlight'.");
 
             var codeSnippet = Obj(new()
             {
                 ["language"] = Str(),
                 ["code"] = Str()
-            }, new[] { "language", "code" }, nullable: true);
+            }, new[] { "language", "code" }, nullable: true, description: "BẮT BUỘC điền đầy đủ khi type='code-snippet'.");
 
             var scene = Obj(new()
             {
@@ -96,8 +98,8 @@ namespace PostFlow.Services.AI
                 ["subtitle"] = Str(nullable: true),
                 ["narration"] = Str("Lời thoại tiếng Việt, đọc thành tiếng, không ký hiệu đặc biệt"),
                 ["durationInFrames"] = Int("Số khung hình ở 30fps (ước lượng)"),
-                ["flowchartNodes"] = ArrayOf(flowchartNode, nullable: true),
-                ["comparisonCards"] = ArrayOf(comparisonCard, nullable: true),
+                ["flowchartNodes"] = ArrayOf(flowchartNode, nullable: true, description: "BẮT BUỘC điền 3-4 node khi type='flowchart'."),
+                ["comparisonCards"] = ArrayOf(comparisonCard, nullable: true, description: "BẮT BUỘC điền đúng 2 thẻ (1 thẻ isWinner=true) khi type='card-comparison'."),
                 ["metric"] = metric,
                 ["codeSnippet"] = codeSnippet
             }, new[] { "id", "type", "title", "narration", "durationInFrames" });

@@ -68,7 +68,7 @@ public static class DependencyInjectionExtensions
         services.AddSingleton<ExplainerVideoJobManager>();
         services.AddSingleton<ExplainerToolLocator>();
         services.AddScoped<IGeminiClient, GeminiClient>();
-        services.AddScoped<IEdgeTtsAligner, EdgeTtsAligner>();
+        services.AddScoped<INarrationAligner, NarrationAligner>();
         services.AddScoped<IRemotionRenderer, RemotionRenderer>();
         services.AddScoped<IExplainerVideoService, ExplainerVideoService>();
         services.AddScoped<ExplainerVideoBackgroundJobs>();

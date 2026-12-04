@@ -94,6 +94,12 @@ namespace PostFlow.Services
 
                 EnrichScenes(result.Scenes, request.Category);
 
+                var hydrated = ExplainerSceneNormalizer.HydrateIncompleteScenes(result.Scenes);
+                if (hydrated > 0)
+                {
+                    _logger.LogInformation("Đã tự động bổ sung dữ liệu cho {Count} cảnh để giữ đa dạng bố cục.", hydrated);
+                }
+
                 var downgraded = ExplainerSceneNormalizer.DowngradeIncompleteScenes(result.Scenes);
                 if (downgraded > 0)
                 {

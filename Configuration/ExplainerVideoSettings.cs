@@ -11,13 +11,7 @@ namespace PostFlow.Configuration
         /// <summary>Thư mục dự án RemotionEngine.</summary>
         public string? RemotionEnginePath { get; set; }
 
-        /// <summary>Đường dẫn script Python edge_tts_aligner.py.</summary>
-        public string? EdgeTtsAlignerScriptPath { get; set; }
-
-        /// <summary>Thư mục chứa npx.cmd (nếu Node.js không nằm trong PATH).</summary>
+        /// <summary>Thư mục chứa Node.js / npx (nếu Node.js không nằm trong PATH).</summary>
         public string? NodeDirectory { get; set; }
-
-        /// <summary>Tên hoặc đường dẫn file thực thi Python.</summary>
-        public string PythonExecutable { get; set; } = "python";
     }
 }

@@ -4,12 +4,12 @@ using PostFlow.Services.Interfaces;
 
 namespace PostFlow.Services.Explainer
 {
-    public partial class EdgeTtsAligner : IEdgeTtsAligner
+    public partial class NarrationAligner : INarrationAligner
     {
         private readonly ITtsService _ttsService;
-        private readonly ILogger<EdgeTtsAligner> _logger;
+        private readonly ILogger<NarrationAligner> _logger;
 
-        public EdgeTtsAligner(ITtsService ttsService, ILogger<EdgeTtsAligner> logger)
+        public NarrationAligner(ITtsService ttsService, ILogger<NarrationAligner> logger)
         {
             _ttsService = ttsService;
             _logger = logger;
@@ -83,9 +83,8 @@ namespace PostFlow.Services.Explainer
 
             var totalMs = totalSeconds > 0
                 ? totalSeconds * 1000.0
-                : tokens.Count * 380.0; // Fallback ~380ms/từ nếu ffprobe không khả dụng
+                : tokens.Count * 380.0;
 
-            // Trọng số mỗi từ = số ký tự chữ/số (tối thiểu 1) + pause nhẹ ở dấu câu kết thúc
             var weights = tokens.Select(token =>
             {
                 var coreLen = Math.Max(1, token.Count(char.IsLetterOrDigit));

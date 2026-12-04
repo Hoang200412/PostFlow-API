@@ -10,9 +10,9 @@ namespace PostFlow.Services.Interfaces
 
     public sealed record VoiceOptions(string? Voice, string? Rate, string? Pitch);
 
-    public interface IEdgeTtsAligner
+    public interface INarrationAligner
     {
-        /// <summary>Sinh audio giọng đọc kèm mốc thời gian từng từ.</summary>
+        /// <summary>Sinh audio giọng đọc qua PostFlow-TTS kèm ước lượng mốc thời gian từng từ.</summary>
         Task<NarrationAudio> SynthesizeAsync(string narrationText, VoiceOptions voice, string workDirectory, CancellationToken cancellationToken = default);
     }
 }

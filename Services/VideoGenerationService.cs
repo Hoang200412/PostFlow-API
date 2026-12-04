@@ -108,7 +108,7 @@ public class VideoGenerationService : IVideoGenerationService
                 var imagePath = Path.Combine(workDir, $"scene_{sceneIndex}.jpg");
                 var sceneMp4Path = Path.Combine(workDir, $"scene_{sceneIndex}.mp4");
 
-                // a. Sinh giọng đọc Text-to-Speech (Edge-TTS)
+                // a. Sinh giọng đọc Text-to-Speech (PostFlow-TTS)
                 var narrationText = string.IsNullOrWhiteSpace(scene.Narration)
                     ? (string.IsNullOrWhiteSpace(scene.VisualDescription) ? topic : scene.VisualDescription)
                     : scene.Narration;
@@ -168,42 +168,6 @@ public class VideoGenerationService : IVideoGenerationService
             {
                 _logger.LogWarning(ex, "Không thể xóa thư mục tạm: {Dir}", workDir);
             }
-        }
-    }
-
-    /// <summary>
-    /// Sinh file âm thanh bằng Microsoft Edge TTS qua Python CLI
-    /// </summary>
-    private async Task GenerateTtsAudioAsync(string text, string voice, string outputMp3Path, string workDir)
-    {
-        var textFile = Path.Combine(workDir, $"{Guid.NewGuid():N}_text.txt");
-        await File.WriteAllTextAsync(textFile, text, Encoding.UTF8);
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "python",
-            Arguments = $"-m edge_tts --voice \"{voice}\" -f \"{textFile}\" --write-media \"{outputMp3Path}\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-
-        using var process = Process.Start(psi);
-        if (process == null)
-        {
-            throw new InvalidOperationException("Không thể khởi động tiến trình Python Edge-TTS.");
-        }
-
-        var stderr = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-
-        try { File.Delete(textFile); } catch { }
-
-        if (process.ExitCode != 0 || !File.Exists(outputMp3Path))
-        {
-            _logger.LogError("Lỗi khi sinh giọng đọc edge-tts: {Stderr}", stderr);
-            throw new InvalidOperationException($"Không thể tạo audio từ kịch bản: {stderr}");
         }
     }
 
@@ -719,52 +683,6 @@ public class VideoGenerationService : IVideoGenerationService
             {
                 _logger.LogWarning(ex, "Không thể dọn dẹp thư mục tạm dubbing: {Dir}", workDir);
             }
-        }
-    }
-
-    private async Task GenerateTtsAudioWithParamsAsync(string text, string voice, string? rate, string? pitch, string outputMp3Path, string workDir)
-    {
-        var textFile = Path.Combine(workDir, $"{Guid.NewGuid():N}_text.txt");
-        await File.WriteAllTextAsync(textFile, text, Encoding.UTF8);
-
-        var argsBuilder = new StringBuilder($"-m edge_tts --voice \"{voice}\"");
-
-        if (!string.IsNullOrWhiteSpace(rate) && rate != "+0%" && rate != "0%")
-        {
-            var cleanRate = rate.StartsWith("+") || rate.StartsWith("-") ? rate : $"+{rate}";
-            argsBuilder.Append($" --rate \"{cleanRate}\"");
-        }
-
-        if (!string.IsNullOrWhiteSpace(pitch) && pitch != "+0Hz" && pitch != "0Hz")
-        {
-            var cleanPitch = pitch.StartsWith("+") || pitch.StartsWith("-") ? pitch : $"+{pitch}";
-            argsBuilder.Append($" --pitch \"{cleanPitch}\"");
-        }
-
-        argsBuilder.Append($" -f \"{textFile}\" --write-media \"{outputMp3Path}\"");
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "python",
-            Arguments = argsBuilder.ToString(),
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-
-        using var process = Process.Start(psi);
-        if (process == null) throw new InvalidOperationException("Không thể khởi động tiến trình Python Edge-TTS.");
-
-        var stderr = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-
-        try { File.Delete(textFile); } catch { }
-
-        if (process.ExitCode != 0 || !File.Exists(outputMp3Path))
-        {
-            _logger.LogError("Lỗi khi sinh giọng đọc edge-tts: {Stderr}", stderr);
-            throw new InvalidOperationException($"Không thể tạo audio từ văn bản");
         }
     }
 

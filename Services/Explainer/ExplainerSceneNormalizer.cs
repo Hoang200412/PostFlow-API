@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using PostFlow.Models.DTOs.Requests;
 
 namespace PostFlow.Services.Explainer
@@ -97,6 +98,126 @@ namespace PostFlow.Services.Explainer
                 ExplainerSceneTypes.CodeSnippet => "terminal",
                 _ => "sparkles"
             };
+        }
+
+        /// <summary>
+        /// Nếu AI trả về loại cảnh (flowchart, card-comparison, metric-highlight) nhưng thiếu dữ liệu con,
+        /// tự động tổng hợp dữ liệu hợp lệ từ Title/Subtitle/Narration/Tags để giữ đa dạng bố cục video.
+        /// </summary>
+        public static int HydrateIncompleteScenes(IEnumerable<ExplainerSceneDto> scenes)
+        {
+            var hydrated = 0;
+            foreach (var scene in scenes)
+            {
+                var normalizedType = NormalizeSceneType(scene.Type);
+                scene.Type = normalizedType;
+
+                if (!IsMissingRequiredData(scene)) continue;
+
+                switch (normalizedType)
+                {
+                    case ExplainerSceneTypes.Flowchart:
+                        scene.FlowchartNodes = BuildFallbackFlowchartNodes(scene);
+                        hydrated++;
+                        break;
+                    case ExplainerSceneTypes.CardComparison:
+                        scene.ComparisonCards = BuildFallbackComparisonCards(scene);
+                        hydrated++;
+                        break;
+                    case ExplainerSceneTypes.MetricHighlight:
+                        var metric = TryExtractMetricFromScene(scene);
+                        if (metric != null)
+                        {
+                            scene.Metric = metric;
+                            hydrated++;
+                        }
+                        break;
+                }
+            }
+            return hydrated;
+        }
+
+        private static List<FlowchartNodeDto> BuildFallbackFlowchartNodes(ExplainerSceneDto scene)
+        {
+            var clauses = SplitClauses(scene.Narration);
+            var step1 = clauses.ElementAtOrDefault(0) ?? TruncateWords(scene.Title, 5);
+            var step2 = clauses.ElementAtOrDefault(1) ?? TruncateWords(scene.Subtitle ?? scene.Title, 5);
+            var step3 = clauses.ElementAtOrDefault(2) ?? "Kết quả tối ưu";
+
+            var defaultIcon = DeduceVisualIcon(ExplainerSceneTypes.Flowchart, scene.Title, scene.Category);
+            return new List<FlowchartNodeDto>
+            {
+                new() { Id = "n1", Label = TruncateWords(step1, 5), Sublabel = "Bước 1", Icon = defaultIcon, Status = "normal" },
+                new() { Id = "n2", Label = TruncateWords(step2, 5), Sublabel = "Bước 2", Icon = defaultIcon, Status = "active" },
+                new() { Id = "n3", Label = TruncateWords(step3, 5), Sublabel = "Bước 3", Icon = defaultIcon, Status = "highlight" }
+            };
+        }
+
+        private static List<CardComparisonItemDto> BuildFallbackComparisonCards(ExplainerSceneDto scene)
+        {
+            var leftName = scene.Tags?.ElementAtOrDefault(0) ?? "Cách truyền thống";
+            var rightName = scene.Tags?.ElementAtOrDefault(1) ?? TruncateWords(scene.Title, 4);
+            if (string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase))
+            {
+                leftName = "Cách truyền thống";
+            }
+
+            var clauses = SplitClauses(scene.Narration);
+            var proText = clauses.ElementAtOrDefault(1) ?? clauses.ElementAtOrDefault(0) ?? "Tối ưu hiệu năng & chi phí";
+            var conText = clauses.ElementAtOrDefault(0) ?? "Tốn nhiều thời gian cấu hình";
+
+            return new List<CardComparisonItemDto>
+            {
+                new()
+                {
+                    Name = leftName,
+                    Badge = "Cũ",
+                    Icon = "layers",
+                    Pros = new List<string> { "Quen thuộc, dễ tiếp cận" },
+                    Cons = new List<string> { TruncateWords(conText, 8) },
+                    IsWinner = false
+                },
+                new()
+                {
+                    Name = rightName,
+                    Badge = "Đề xuất",
+                    Icon = "zap",
+                    Pros = new List<string> { TruncateWords(proText, 8) },
+                    Cons = new List<string>(),
+                    IsWinner = true
+                }
+            };
+        }
+
+        private static MetricItemDto? TryExtractMetricFromScene(ExplainerSceneDto scene)
+        {
+            var source = $"{scene.Title} {scene.Narration}";
+            var match = Regex.Match(source, @"(\d+(?:[.,]\d+)?)\s*(%|x|lần|giây|phút|giờ|ms|GB|TB|MB|đ|đồng|USD)?", RegexOptions.IgnoreCase);
+            if (!match.Success) return null;
+
+            return new MetricItemDto
+            {
+                Value = match.Groups[1].Value,
+                Suffix = string.IsNullOrWhiteSpace(match.Groups[2].Value) ? null : match.Groups[2].Value,
+                Label = TruncateWords(scene.Title, 6),
+                Description = string.IsNullOrWhiteSpace(scene.Subtitle) ? TruncateWords(scene.Narration, 10) : scene.Subtitle
+            };
+        }
+
+        private static List<string> SplitClauses(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return new List<string>();
+            return Regex.Split(text, @"[.,;!?]+")
+                .Select(s => s.Trim())
+                .Where(s => s.Length >= 4)
+                .ToList();
+        }
+
+        private static string TruncateWords(string? text, int maxWords)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+            var words = text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return words.Length <= maxWords ? string.Join(' ', words) : string.Join(' ', words.Take(maxWords));
         }
 
         /// <summary>

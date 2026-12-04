@@ -188,30 +188,6 @@ public class MotionVideoBackgroundJobs
         try { if (File.Exists(path)) File.Delete(path); } catch { }
     }
 
-    private static async Task GenerateTtsAsync(string text, string? voice, string? rate, string? pitch, string outputPath, string workDir)
-    {
-        var textPath = Path.Combine(workDir, $"{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(textPath, text, Encoding.UTF8);
-        var args = new StringBuilder($"-m edge_tts --voice \"{voice ?? "vi-VN-NamMinhNeural"}\"");
-        if (!string.IsNullOrWhiteSpace(rate)) args.Append($" --rate \"{rate}\"");
-        if (!string.IsNullOrWhiteSpace(pitch)) args.Append($" --pitch \"{pitch}\"");
-        args.Append($" -f \"{textPath}\" --write-media \"{outputPath}\"");
-        var psi = new ProcessStartInfo
-        {
-            FileName = "python",
-            Arguments = args.ToString(),
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Không thể khởi động Edge-TTS.");
-        var stderr = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        try { File.Delete(textPath); } catch { }
-        if (process.ExitCode != 0 || !File.Exists(outputPath))
-            throw new InvalidOperationException($"Không thể tạo voice: {stderr}");
-    }
-
     private static async Task RunFfmpegAsync(string arguments, string? workingDirectory = null)
     {
         var psi = new ProcessStartInfo

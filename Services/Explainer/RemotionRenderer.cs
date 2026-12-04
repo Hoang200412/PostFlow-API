@@ -58,16 +58,17 @@ namespace PostFlow.Services.Explainer
             await File.WriteAllTextAsync(propsPath, JsonSerializer.Serialize(props, PropsJsonOptions), cancellationToken);
 
             var composition = aspectRatio == PortraitAspectRatio ? "ExplainerPortrait" : "ExplainerLandscape";
-            var arguments = new List<string>
+            var (executable, prefixArgs) = ResolveRemotionCommand();
+            var arguments = new List<string>(prefixArgs)
             {
-                "remotion", "render", "src/index.ts", composition, outputMp4Path,
+                "render", "src/index.ts", composition, outputMp4Path,
                 $"--props={propsPath}",
                 $"--frames=0-{props.DurationInFrames - 1}",
                 "--gl=angle"
             };
 
             var result = await ExternalProcessRunner.RunAsync(
-                ResolveNpx(),
+                executable,
                 arguments,
                 workingDirectory: _tools.RemotionEnginePath,
                 prependToPath: _tools.NodeDirectory,
@@ -81,13 +82,31 @@ namespace PostFlow.Services.Explainer
             }
         }
 
-        private string ResolveNpx()
+        private (string Executable, string[] PrefixArgs) ResolveRemotionCommand()
         {
-            var nodeDirectory = _tools.NodeDirectory;
-            if (nodeDirectory == null) return "npx";
+            var localBin = Path.Combine(
+                _tools.RemotionEnginePath,
+                "node_modules",
+                ".bin",
+                OperatingSystem.IsWindows() ? "remotion.cmd" : "remotion");
 
-            var npxPath = Path.Combine(nodeDirectory, "npx.cmd");
-            return File.Exists(npxPath) ? npxPath : "npx";
+            if (File.Exists(localBin))
+            {
+                return (localBin, Array.Empty<string>());
+            }
+
+            var npxName = OperatingSystem.IsWindows() ? "npx.cmd" : "npx";
+            var nodeDirectory = _tools.NodeDirectory;
+            if (nodeDirectory != null)
+            {
+                var npxPath = Path.Combine(nodeDirectory, npxName);
+                if (File.Exists(npxPath))
+                {
+                    return (npxPath, new[] { "remotion" });
+                }
+            }
+
+            return (npxName, new[] { "remotion" });
         }
 
         private static string AudioFileName(string jobId) => $"{jobId}.mp3";

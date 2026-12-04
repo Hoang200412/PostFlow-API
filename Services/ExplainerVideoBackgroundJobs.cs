@@ -27,7 +27,7 @@ namespace PostFlow.Services
         private readonly IStorageService _storageService;
         private readonly ExplainerVideoJobManager _jobManager;
         private readonly IExplainerVideoService _explainerService;
-        private readonly IEdgeTtsAligner _ttsAligner;
+        private readonly INarrationAligner _ttsAligner;
         private readonly IRemotionRenderer _renderer;
         private readonly IAiQuotaService _aiQuotaService;
         private readonly ILogger<ExplainerVideoBackgroundJobs> _logger;
@@ -37,7 +37,7 @@ namespace PostFlow.Services
             IStorageService storageService,
             ExplainerVideoJobManager jobManager,
             IExplainerVideoService explainerService,
-            IEdgeTtsAligner ttsAligner,
+            INarrationAligner ttsAligner,
             IRemotionRenderer renderer,
             IAiQuotaService aiQuotaService,
             ILogger<ExplainerVideoBackgroundJobs> logger)
