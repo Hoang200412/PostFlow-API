@@ -158,5 +158,13 @@ namespace PostFlow.Services.AI
                 ["cta"] = Str()
             }, new[] { "title", "topic", "hook", "scenes", "cta" });
         }
+
+        /// <summary>Schema bài viết mạng xã hội kèm tiêu đề và hashtag.</summary>
+        public static object PostContent() => Obj(new()
+        {
+            ["title"] = Str("Tiêu đề ngắn gọn, thu hút bằng tiếng Việt"),
+            ["content"] = Str("Nội dung bài viết mạng xã hội hoàn chỉnh bằng tiếng Việt (có mở đầu thu hút, thân bài rõ ràng và lời kêu gọi hành động tự nhiên)"),
+            ["hashtags"] = ArrayOf(Str("Hashtag bắt đầu bằng dấu #"))
+        }, new[] { "title", "content", "hashtags" });
     }
 }

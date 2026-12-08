@@ -49,6 +49,19 @@ namespace PostFlow.Controllers
         }
 
         /// <summary>
+        /// API Kiểm tra tình trạng token thật với nền tảng và đồng bộ thông tin kênh
+        /// </summary>
+        [HttpPost("{id}/sync")]
+        public async Task<IActionResult> Sync(string id)
+        {
+            var userId = GetCurrentUserId();
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+            var channel = await _channelService.SyncAsync(userId, id, HttpContext.RequestAborted);
+            return Ok(channel);
+        }
+
+        /// <summary>
         /// API Hủy kết nối kênh mạng xã hội
         /// </summary>
         [HttpDelete("{id}")]

@@ -544,8 +544,10 @@ namespace PostFlow.Services
                             if (existingPage != null)
                             {
                                 existingPage.AccessToken = pageToken;
+                                existingPage.TokenExpiresAt = tokenExpiresAt;
                                 existingPage.AccountName = pageName;
                                 existingPage.IsActive = true;
+                                SocialAccountTokenHealth.Clear(existingPage);
                                 if (primaryAccountDto == null) primaryAccountDto = existingPage.ToDto();
                             }
                             else

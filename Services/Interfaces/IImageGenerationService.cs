@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PostFlow.Services.Interfaces;
@@ -5,11 +6,10 @@ namespace PostFlow.Services.Interfaces;
 public interface IImageGenerationService
 {
     Task<string> GenerateImageUrlAsync(
+        string userId,
         string prompt,
-        string style,
         string aspectRatio,
-        string colorTone,
-        string mood,
-        bool includeText,
-        string? referenceImageUrl = null);
+        string? style = null,
+        string? referenceImageUrl = null,
+        CancellationToken cancellationToken = default);
 }

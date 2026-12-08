@@ -303,10 +303,6 @@ namespace PostFlow.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("CallToAction")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("text");
@@ -318,27 +314,7 @@ namespace PostFlow.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
-                    b.Property<string>("Hook")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ImagePrompt")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ImageStyle")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("ImageUrl")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Keywords")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
-
-                    b.Property<string>("Platform")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -346,15 +322,18 @@ namespace PostFlow.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("PublishResults")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<string>("ReferenceImageUrl")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("ScheduledAt")
                         .HasColumnType("timestamp without time zone");
-
-                    b.Property<string>("ShortDescription")
-                        .IsRequired()
-                        .HasColumnType("text");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -363,9 +342,6 @@ namespace PostFlow.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("UserId")
                         .IsRequired()

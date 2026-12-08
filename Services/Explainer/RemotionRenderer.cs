@@ -13,7 +13,8 @@ namespace PostFlow.Services.Explainer
 
         private static readonly JsonSerializerOptions PropsJsonOptions = new()
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
         private readonly ExplainerToolLocator _tools;

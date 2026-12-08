@@ -17,14 +17,14 @@ const baseSchema = z.object({
   id: z.string(),
   type: z.string(),
   title: z.string(),
-  subtitle: z.string().optional(),
+  subtitle: z.string().nullish(),
   durationInFrames: z.number().int().positive(),
-  category: z.enum(["tech", "finance", "general"]).optional(),
-  imageUrl: z.string().optional(),
-  videoUrl: z.string().optional(),
-  iconSvg: z.string().optional(),
-  iconifyName: z.string().optional(),
-  layout: z.enum(["fullbleed-image", "split-image"]).optional(),
+  category: z.enum(["tech", "finance", "general"]).nullish(),
+  imageUrl: z.string().nullish(),
+  videoUrl: z.string().nullish(),
+  iconSvg: z.string().nullish(),
+  iconifyName: z.string().nullish(),
+  layout: z.enum(["fullbleed-image", "split-image"]).nullish(),
 }).passthrough();
 
 export interface SceneRegistryEntry {

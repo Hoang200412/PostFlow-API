@@ -1,20 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using PostFlow.Configuration;
 using PostFlow.Data;
 using PostFlow.Exceptions;
 using PostFlow.Models;
 using PostFlow.Models.DTOs.Requests;
 using PostFlow.Models.DTOs.Responses;
+using PostFlow.Services.AI;
 using PostFlow.Services.Interfaces;
 
 namespace PostFlow.Services;
@@ -22,9 +20,12 @@ namespace PostFlow.Services;
 public class PostService : IPostService
 {
     private readonly AppDbContext _context;
+    private readonly IGeminiClient _geminiClient;
     private readonly IImageGenerationService _imageGenerationService;
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly AISettings _aiSettings;
+    private readonly IEnumerable<IPostPublisher> _publishers;
+    private readonly IBackgroundJobClient _backgroundJobClient;
+    private readonly INotificationService _notificationService;
+    private readonly IStorageService _storageService;
     private readonly ILogger<PostService> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -34,53 +35,55 @@ public class PostService : IPostService
 
     public PostService(
         AppDbContext context,
+        IGeminiClient geminiClient,
         IImageGenerationService imageGenerationService,
-        IHttpClientFactory httpClientFactory,
-        IOptions<AISettings> aiSettings,
+        IEnumerable<IPostPublisher> publishers,
+        IBackgroundJobClient backgroundJobClient,
+        INotificationService notificationService,
+        IStorageService storageService,
         ILogger<PostService> logger)
     {
         _context = context;
+        _geminiClient = geminiClient;
         _imageGenerationService = imageGenerationService;
-        _httpClientFactory = httpClientFactory;
-        _aiSettings = aiSettings.Value;
+        _publishers = publishers;
+        _backgroundJobClient = backgroundJobClient;
+        _notificationService = notificationService;
+        _storageService = storageService;
         _logger = logger;
     }
 
-    public async Task<PostDto> GenerateAsync(string userId, GeneratePostRequest request)
+    public async Task<PostDto> GenerateAsync(string userId, GeneratePostRequest request, CancellationToken cancellationToken = default)
     {
-        var content = await GenerateContentAsync(request);
-        var imagePrompt = $"{request.Prompt}, {content.Title}, {content.Hook}";
-        var imageUrl = await _imageGenerationService.GenerateImageUrlAsync(
-            imagePrompt,
-            request.ImageStyle,
+        var contentTask = GenerateContentAsync(request, cancellationToken);
+        var imageTask = _imageGenerationService.GenerateImageUrlAsync(
+            userId,
+            request.Prompt,
             request.AspectRatio,
-            request.ColorTone,
-            request.Mood,
-            request.IncludeTextInImage,
-            request.ReferenceImageUrl);
+            request.ImageStyle,
+            request.ReferenceImageUrl,
+            cancellationToken);
+
+        await Task.WhenAll(contentTask, imageTask);
+        var content = await contentTask;
+        var imageUrl = await imageTask;
 
         var post = new Post
         {
             UserId = userId,
-            Platform = request.Platform.Trim().ToLowerInvariant(),
             Prompt = request.Prompt.Trim(),
-            Title = content.Title,
-            Content = content.Content,
-            ShortDescription = content.ShortDescription,
-            Hook = content.Hook,
-            CallToAction = content.CallToAction,
-            Hashtags = content.Hashtags,
-            Keywords = content.Keywords,
+            Title = content.Title.Trim(),
+            Content = content.Content.Trim(),
+            Hashtags = content.Hashtags ?? new List<string>(),
             ImageUrl = imageUrl,
-            ImagePrompt = imagePrompt,
-            ImageStyle = request.ImageStyle,
+            ReferenceImageUrl = string.IsNullOrWhiteSpace(request.ReferenceImageUrl) ? null : request.ReferenceImageUrl.Trim(),
             AspectRatio = request.AspectRatio,
             Status = "Draft",
             CreatedAt = DateTime.UtcNow
         };
 
         _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
         return PostDto.From(post);
     }
 
@@ -103,24 +106,142 @@ public class PostService : IPostService
     public async Task<PostDto> UpdateAsync(string userId, string id, UpdatePostRequest request)
     {
         var post = await FindOwnedPostAsync(userId, id);
-        post.Title = request.Title ?? post.Title;
-        post.Content = request.Content ?? post.Content;
-        post.ShortDescription = request.ShortDescription ?? post.ShortDescription;
-        post.Hook = request.Hook ?? post.Hook;
-        post.CallToAction = request.CallToAction ?? post.CallToAction;
-        post.Hashtags = request.Hashtags ?? post.Hashtags;
-        post.Keywords = request.Keywords ?? post.Keywords;
-        post.ImageUrl = request.ImageUrl ?? post.ImageUrl;
-        post.Status = request.Status ?? post.Status;
-        post.UpdatedAt = DateTime.UtcNow;
+        if (request.Title != null) post.Title = request.Title.Trim();
+        if (request.Content != null) post.Content = request.Content.Trim();
+        if (request.Hashtags != null) post.Hashtags = request.Hashtags;
+        if (request.ImageUrl != null) post.ImageUrl = request.ImageUrl.Trim();
+        if (request.Status != null) post.Status = request.Status;
 
         await _context.SaveChangesAsync();
         return PostDto.From(post);
     }
 
+    public async Task<PostDto> PublishAsync(string userId, string id, PublishPostRequest request, CancellationToken cancellationToken = default)
+    {
+        var post = await FindOwnedPostAsync(userId, id);
+
+        var accounts = await _context.SocialAccounts
+            .Where(a => a.UserId == userId && a.IsActive && request.SocialAccountIds.Contains(a.Id))
+            .ToListAsync(cancellationToken);
+
+        var supportedAccounts = accounts
+            .Where(a => a.Platform == PlatformType.FacebookReels || a.Platform == PlatformType.TikTok)
+            .ToList();
+
+        if (supportedAccounts.Count == 0)
+        {
+            throw new BadRequestException("Vui lòng chọn ít nhất một tài khoản Facebook hoặc TikTok đang hoạt động.");
+        }
+
+        var caption = !string.IsNullOrWhiteSpace(request.CustomCaption)
+            ? request.CustomCaption.Trim()
+            : BuildDefaultCaption(post);
+
+        var accountIds = supportedAccounts.Select(a => a.Id).ToList();
+
+        if (request.ScheduledAt.HasValue && request.ScheduledAt.Value.ToUniversalTime() > DateTime.UtcNow.AddSeconds(30))
+        {
+            var scheduledUtc = request.ScheduledAt.Value.ToUniversalTime();
+            post.Status = "Scheduled";
+            post.ScheduledAt = scheduledUtc;
+            post.PublishResults = supportedAccounts.Select(a => new PostPublishTarget
+            {
+                SocialAccountId = a.Id,
+                Platform = a.Platform == PlatformType.FacebookReels ? "Facebook" : a.Platform.ToString(),
+                AccountName = a.AccountName,
+                Status = "Scheduled"
+            }).ToList();
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            var delay = scheduledUtc - DateTime.UtcNow;
+            _backgroundJobClient.Schedule<IPostService>(
+                service => service.ExecutePublishAsync(userId, post.Id, caption, accountIds),
+                delay);
+
+            return PostDto.From(post);
+        }
+
+        await ExecutePublishAsync(userId, post.Id, caption, accountIds);
+        var updated = await FindOwnedPostAsync(userId, id);
+        return PostDto.From(updated);
+    }
+
+    public async Task ExecutePublishAsync(string userId, string postId, string caption, List<string> socialAccountIds)
+    {
+        var post = await _context.Posts.FirstOrDefaultAsync(p => p.Id == postId && p.UserId == userId);
+        if (post == null) return;
+
+        var accounts = await _context.SocialAccounts
+            .Where(a => a.UserId == userId && socialAccountIds.Contains(a.Id))
+            .ToListAsync();
+
+        var results = new List<PostPublishTarget>();
+        foreach (var account in accounts)
+        {
+            var platformLabel = account.Platform == PlatformType.FacebookReels ? "Facebook" : account.Platform.ToString();
+            var publisher = _publishers.FirstOrDefault(p => p.Platform == account.Platform);
+            if (publisher == null)
+            {
+                results.Add(new PostPublishTarget
+                {
+                    SocialAccountId = account.Id,
+                    Platform = platformLabel,
+                    AccountName = account.AccountName,
+                    Status = "Failed",
+                    ErrorMessage = $"Nền tảng {platformLabel} chưa được hỗ trợ đăng bài viết ảnh."
+                });
+                continue;
+            }
+
+            var outcome = await publisher.PublishAsync(post, caption, account);
+            results.Add(new PostPublishTarget
+            {
+                SocialAccountId = account.Id,
+                Platform = platformLabel,
+                AccountName = account.AccountName,
+                Status = outcome.Success ? "Published" : "Failed",
+                PlatformPostId = outcome.PlatformPostId,
+                PlatformPostUrl = outcome.PlatformPostUrl,
+                ErrorMessage = outcome.ErrorMessage,
+                PublishedAt = outcome.Success ? DateTime.UtcNow : null
+            });
+        }
+
+        post.PublishResults = results;
+        var anySucceeded = results.Any(r => r.Status == "Published");
+        post.Status = anySucceeded ? "Published" : "Failed";
+        if (anySucceeded)
+        {
+            post.PublishedAt = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+
+        var notifType = anySucceeded ? NotificationType.Success : NotificationType.Error;
+        var notifTitle = anySucceeded ? "Đăng bài viết thành công" : "Đăng bài viết thất bại";
+        var notifMsg = anySucceeded
+            ? $"Bài viết \"{post.Title}\" đã được đăng lên {results.Count(r => r.Status == "Published")}/{results.Count} kênh."
+            : $"Không thể đăng bài viết \"{post.Title}\": {results.FirstOrDefault()?.ErrorMessage}";
+
+        await _notificationService.CreateNotificationAsync(userId, notifTitle, notifMsg, notifType, "/posts");
+    }
+
     public async Task DeleteAsync(string userId, string id)
     {
         var post = await FindOwnedPostAsync(userId, id);
+        if (!string.IsNullOrWhiteSpace(post.ImageUrl))
+        {
+            try
+            {
+                await _storageService.DeleteFileAsync(post.ImageUrl);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Không thể xóa ảnh R2 của Post {PostId}", id);
+            }
+        }
+
         _context.Posts.Remove(post);
         await _context.SaveChangesAsync();
     }
@@ -129,89 +250,41 @@ public class PostService : IPostService
         await _context.Posts.FirstOrDefaultAsync(post => post.Id == id && post.UserId == userId)
         ?? throw new NotFoundException($"Không tìm thấy bài viết với ID {id}");
 
-    private async Task<GeneratedPostContent> GenerateContentAsync(GeneratePostRequest request)
+    private async Task<GeneratedPostContent> GenerateContentAsync(GeneratePostRequest request, CancellationToken cancellationToken)
     {
-        var apiKey = !string.IsNullOrWhiteSpace(_aiSettings.OpenRouter.ApiKey)
-            ? _aiSettings.OpenRouter.ApiKey
-            : Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
+        var systemInstruction = "Bạn là chuyên gia sáng tạo nội dung mạng xã hội tiếng Việt (Facebook, TikTok). Luôn trả về JSON đúng schema.";
+        var prompt = $@"Dựa trên mô tả sau, hãy viết một tiêu đề thật thu hút và một bài viết mạng xã hội hoàn chỉnh, tự nhiên bằng tiếng Việt kèm hashtag phù hợp:
+- Mô tả hình ảnh & chủ đề: {request.Prompt}
+- Phong cách mong muốn: {(string.IsNullOrWhiteSpace(request.Tone) ? "tự nhiên, thu hút" : request.Tone)}";
 
-        if (string.IsNullOrWhiteSpace(apiKey))
-        {
-            throw new BadRequestException("Chưa cấu hình OpenRouter API key để sinh nội dung.");
-        }
+        var json = await _geminiClient.GenerateJsonAsync(
+            prompt,
+            new GeminiRequestOptions(
+                SystemInstruction: systemInstruction,
+                ResponseSchema: GeminiSchemas.PostContent(),
+                Temperature: 0.7,
+                ThinkingBudget: 0),
+            cancellationToken);
 
-        try
-        {
-            var client = _httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(45);
-            var body = new
-            {
-                model = _aiSettings.OpenRouter.Models.FirstOrDefault() ?? "openrouter/free",
-                messages = new object[]
-                {
-                    new { role = "system", content = "Bạn là chuyên gia viết nội dung mạng xã hội. Chỉ trả về JSON hợp lệ." },
-                    new { role = "user", content = BuildContentPrompt(request) }
-                },
-                temperature = 0.7
-            };
-
-            using var message = new HttpRequestMessage(HttpMethod.Post, _aiSettings.OpenRouter.BaseUrl);
-            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-            message.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-
-            using var response = await client.SendAsync(message);
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new BadRequestException("Dịch vụ sinh nội dung không phản hồi thành công.");
-            }
-
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var rawContent = document.RootElement
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("content")
-                .GetString();
-            var json = ExtractJson(rawContent ?? string.Empty);
-            return JsonSerializer.Deserialize<GeneratedPostContent>(json, JsonOptions)
-                ?? throw new BadRequestException("Dịch vụ sinh nội dung trả về dữ liệu không hợp lệ.");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Không thể sinh nội dung bài viết.");
-            throw new BadRequestException("Không thể sinh nội dung bài viết từ dịch vụ AI.");
-        }
+        return JsonSerializer.Deserialize<GeneratedPostContent>(json, JsonOptions)
+            ?? throw new BadRequestException("Gemini AI trả về dữ liệu bài viết không hợp lệ.");
     }
 
-        private static string BuildContentPrompt(GeneratePostRequest request) => $@"Chủ đề: {request.Prompt}
-            Nền tảng: {request.Platform}
-            Tone: {request.Tone}
-            Hãy tạo nội dung bài viết bằng tiếng Việt với JSON schema:
-            {{
-                ""title"": ""tiêu đề"",
-                ""content"": ""nội dung đầy đủ"",
-                ""shortDescription"": ""mô tả ngắn"",
-                ""hook"": ""câu mở đầu"",
-                ""callToAction"": ""lời kêu gọi hành động"",
-                ""hashtags"": [""#tag1"", ""#tag2""],
-                ""keywords"": [""từ khóa 1"", ""từ khóa 2""]
-            }}
-            Không thêm markdown hoặc văn bản ngoài JSON.";
-
-    private static string ExtractJson(string text)
+    private static string BuildDefaultCaption(Post post)
     {
-        var first = text.IndexOf('{');
-        var last = text.LastIndexOf('}');
-        return first >= 0 && last > first ? text.Substring(first, last - first + 1) : text.Trim();
+        var hashtags = post.Hashtags is { Count: > 0 }
+            ? "\n\n" + string.Join(" ", post.Hashtags.Select(h => h.StartsWith("#") ? h : $"#{h}"))
+            : string.Empty;
+
+        return string.IsNullOrWhiteSpace(post.Title)
+            ? $"{post.Content}{hashtags}".Trim()
+            : $"{post.Title}\n\n{post.Content}{hashtags}".Trim();
     }
 
     private sealed class GeneratedPostContent
     {
         public string Title { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty;
-        public string ShortDescription { get; set; } = string.Empty;
-        public string Hook { get; set; } = string.Empty;
-        public string CallToAction { get; set; } = string.Empty;
         public List<string> Hashtags { get; set; } = new();
-        public List<string> Keywords { get; set; } = new();
     }
 }

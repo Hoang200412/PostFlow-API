@@ -48,6 +48,8 @@ public static class DependencyInjectionExtensions
         services.AddTransient<ISocialPublisher, YouTubePublisher>();
         services.AddTransient<ISocialPublisher, TikTokPublisher>();
         services.AddTransient<ISocialPublisher, FacebookReelsPublisher>();
+        services.AddTransient<IPostPublisher, FacebookPostPublisher>();
+        services.AddTransient<IPostPublisher, TikTokPostPublisher>();
 
         // Register Factory & Publishing Service
         services.AddTransient<IPlatformPublisherFactory, PlatformPublisherFactory>();

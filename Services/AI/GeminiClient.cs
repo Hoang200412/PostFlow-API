@@ -33,6 +33,13 @@ namespace PostFlow.Services.AI
             "gemini-3.1-flash-lite"
         };
 
+        internal static readonly string[] DefaultImageModels =
+        {
+            "gemini-3.1-flash-image",
+            "gemini-3.1-flash-lite-image",
+            "gemini-3-pro-image"
+        };
+
         private static readonly string[] UnsupportedParameterMarkers = { "thinking", "Unknown field", "INVALID_ARGUMENT", "tools", "googleSearch" };
 
         private readonly IHttpClientFactory _httpClientFactory;
@@ -85,6 +92,157 @@ namespace PostFlow.Services.AI
                 .ToList();
 
             return configured is { Count: > 0 } ? configured : DefaultModels;
+        }
+
+        private IReadOnlyList<string> ResolveImageModels()
+        {
+            var configured = _settings.GeminiImageModels?
+                .Where(model => !string.IsNullOrWhiteSpace(model))
+                .Select(model => model.Trim())
+                .ToList();
+
+            return configured is { Count: > 0 } ? configured : DefaultImageModels;
+        }
+
+        public async Task<GeminiImageResult> GenerateImageAsync(
+            GeminiImageRequest request, CancellationToken cancellationToken = default)
+        {
+            var apiKey = ResolveApiKey();
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = RequestTimeout;
+
+            var errors = new List<string>();
+            foreach (var model in ResolveImageModels())
+            {
+                try
+                {
+                    var result = await TryGenerateImageWithModelAsync(client, apiKey, model, request, errors, cancellationToken);
+                    if (result != null) return result;
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogWarning(ex, "Model Gemini Image {Model} thất bại", model);
+                    errors.Add($"Gemini {model}: {ex.Message}");
+                }
+            }
+
+            var details = errors.Count > 0 ? string.Join("; ", errors) : "Không nhận được ảnh từ các mô hình Gemini Image.";
+            throw new BadRequestException($"Gemini AI không sinh được ảnh. Chi tiết: {details}");
+        }
+
+        private async Task<GeminiImageResult?> TryGenerateImageWithModelAsync(
+            HttpClient client, string apiKey, string model, GeminiImageRequest imageRequest,
+            List<string> errors, CancellationToken cancellationToken)
+        {
+            var payload = BuildImagePayload(imageRequest);
+            using var request = new HttpRequestMessage(HttpMethod.Post, string.Format(EndpointTemplate, model));
+            request.Headers.Add(ApiKeyHeader, apiKey);
+            request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+            using var response = await client.SendAsync(request, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
+            {
+                await Task.Delay(TransientRetryDelay, cancellationToken);
+                using var retryRequest = new HttpRequestMessage(HttpMethod.Post, string.Format(EndpointTemplate, model));
+                retryRequest.Headers.Add(ApiKeyHeader, apiKey);
+                retryRequest.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                using var retryResponse = await client.SendAsync(retryRequest, cancellationToken);
+                body = await retryResponse.Content.ReadAsStringAsync(cancellationToken);
+                if (!retryResponse.IsSuccessStatusCode)
+                {
+                    errors.Add($"Gemini {model}: HTTP {(int)retryResponse.StatusCode}");
+                    return null;
+                }
+            }
+            else if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Gemini Image {Model} trả về HTTP {Code}: {Body}", model, (int)response.StatusCode, body);
+                errors.Add($"Gemini {model}: HTTP {(int)response.StatusCode}");
+                return null;
+            }
+
+            var extracted = ExtractImage(body, model);
+            if (extracted == null)
+            {
+                errors.Add($"Gemini {model}: Không tìm thấy dữ liệu ảnh trong phản hồi");
+            }
+            return extracted;
+        }
+
+        internal static object BuildImagePayload(GeminiImageRequest request)
+        {
+            var parts = new List<object>
+            {
+                new { text = request.Prompt }
+            };
+
+            if (request.ReferenceImage != null && request.ReferenceImage.Data.Length > 0)
+            {
+                parts.Add(new
+                {
+                    inlineData = new
+                    {
+                        mimeType = request.ReferenceImage.MimeType,
+                        data = Convert.ToBase64String(request.ReferenceImage.Data)
+                    }
+                });
+            }
+
+            var generationConfig = new Dictionary<string, object>
+            {
+                ["responseModalities"] = new[] { "IMAGE" },
+                ["imageConfig"] = new { aspectRatio = string.IsNullOrWhiteSpace(request.AspectRatio) ? "1:1" : request.AspectRatio }
+            };
+
+            return new Dictionary<string, object>
+            {
+                ["contents"] = new[]
+                {
+                    new { role = "user", parts }
+                },
+                ["generationConfig"] = generationConfig
+            };
+        }
+
+        internal static GeminiImageResult? ExtractImage(string responseJson, string model)
+        {
+            using var document = JsonDocument.Parse(responseJson);
+            if (!document.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+            {
+                return null;
+            }
+
+            if (!candidates[0].TryGetProperty("content", out var content)
+                || !content.TryGetProperty("parts", out var parts)
+                || parts.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var part in parts.EnumerateArray())
+            {
+                if (!part.TryGetProperty("inlineData", out var inlineData)
+                    && !part.TryGetProperty("inline_data", out inlineData))
+                {
+                    continue;
+                }
+
+                if (!inlineData.TryGetProperty("data", out var dataEl)) continue;
+                var base64 = dataEl.GetString();
+                if (string.IsNullOrWhiteSpace(base64)) continue;
+
+                var mimeType = "image/png";
+                if (inlineData.TryGetProperty("mimeType", out var mimeEl) || inlineData.TryGetProperty("mime_type", out mimeEl))
+                {
+                    mimeType = mimeEl.GetString() ?? "image/png";
+                }
+
+                return new GeminiImageResult(Convert.FromBase64String(base64), mimeType, model);
+            }
+
+            return null;
         }
 
         private string ResolveApiKey()

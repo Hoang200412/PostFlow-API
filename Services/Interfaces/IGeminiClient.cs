@@ -25,6 +25,18 @@ namespace PostFlow.Services.Interfaces
     /// <summary>Kết quả một lần gọi Gemini thành công.</summary>
     public sealed record GeminiResult(string Text, string Model);
 
+    /// <summary>Ảnh tham chiếu đầu vào cho Gemini Image Generation.</summary>
+    public sealed record GeminiImageInput(byte[] Data, string MimeType);
+
+    /// <summary>Yêu cầu sinh ảnh qua Gemini API.</summary>
+    public sealed record GeminiImageRequest(
+        string Prompt,
+        string AspectRatio = "1:1",
+        GeminiImageInput? ReferenceImage = null);
+
+    /// <summary>Kết quả sinh ảnh từ Gemini API.</summary>
+    public sealed record GeminiImageResult(byte[] ImageBytes, string MimeType, string Model);
+
     public interface IGeminiClient
     {
         /// <summary>Gọi Gemini, thử lần lượt nhiều model, trả về văn bản JSON cùng tên model đã phản hồi.</summary>
@@ -33,5 +45,8 @@ namespace PostFlow.Services.Interfaces
         /// <summary>Tiện ích: chỉ lấy nội dung văn bản (JSON) của phản hồi.</summary>
         async Task<string> GenerateJsonAsync(string prompt, GeminiRequestOptions? options = null, CancellationToken cancellationToken = default) =>
             (await GenerateAsync(prompt, options, cancellationToken)).Text;
+
+        /// <summary>Sinh ảnh từ prompt (và ảnh mẫu tùy chọn) qua Gemini Image API.</summary>
+        Task<GeminiImageResult> GenerateImageAsync(GeminiImageRequest request, CancellationToken cancellationToken = default);
     }
 }

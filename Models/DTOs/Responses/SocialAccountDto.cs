@@ -15,6 +15,7 @@ namespace PostFlow.Models.DTOs.Responses
 
         /// <summary>true khi token bị nền tảng từ chối và người dùng cần kết nối lại kênh.</summary>
         public bool NeedsReconnect { get; set; }
+        public bool IsTokenExpired { get; set; }
         public string? LastTokenError { get; set; }
         public DateTime CreatedAt { get; set; }
     }
@@ -33,6 +34,9 @@ namespace PostFlow.Models.DTOs.Responses
                 TokenExpiresAt = account.TokenExpiresAt,
                 IsActive = account.IsActive,
                 NeedsReconnect = account.NeedsReconnect,
+                IsTokenExpired = account.TokenExpiresAt.HasValue
+                    && account.TokenExpiresAt.Value <= DateTime.UtcNow
+                    && string.IsNullOrEmpty(account.RefreshToken),
                 LastTokenError = account.LastTokenError,
                 CreatedAt = account.CreatedAt
             };

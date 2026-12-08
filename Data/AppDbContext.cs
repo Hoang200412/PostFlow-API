@@ -242,6 +242,11 @@ namespace PostFlow.Data
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
+            var publishResultsComparer = new ValueComparer<List<PostPublishTarget>>(
+                (c1, c2) => JsonSerializer.Serialize(c1, (JsonSerializerOptions)null!) == JsonSerializer.Serialize(c2, (JsonSerializerOptions)null!),
+                c => JsonSerializer.Serialize(c, (JsonSerializerOptions)null!).GetHashCode(),
+                c => JsonSerializer.Deserialize<List<PostPublishTarget>>(JsonSerializer.Serialize(c, (JsonSerializerOptions)null!), (JsonSerializerOptions)null!) ?? new List<PostPublishTarget>());
+
             modelBuilder.Entity<Post>(entity =>
             {
                 entity.HasKey(e => e.Id);
@@ -251,12 +256,12 @@ namespace PostFlow.Data
                         value => JsonSerializer.Serialize(value, (JsonSerializerOptions)null!),
                         value => JsonSerializer.Deserialize<List<string>>(value, (JsonSerializerOptions)null!) ?? new List<string>());
                 entity.Property(e => e.Hashtags).Metadata.SetValueComparer(stringListComparer);
-                entity.Property(e => e.Keywords)
+                entity.Property(e => e.PublishResults)
                     .HasColumnType("jsonb")
                     .HasConversion(
                         value => JsonSerializer.Serialize(value, (JsonSerializerOptions)null!),
-                        value => JsonSerializer.Deserialize<List<string>>(value, (JsonSerializerOptions)null!) ?? new List<string>());
-                entity.Property(e => e.Keywords).Metadata.SetValueComparer(stringListComparer);
+                        value => JsonSerializer.Deserialize<List<PostPublishTarget>>(value, (JsonSerializerOptions)null!) ?? new List<PostPublishTarget>());
+                entity.Property(e => e.PublishResults).Metadata.SetValueComparer(publishResultsComparer);
                 entity.HasOne(e => e.User)
                     .WithMany()
                     .HasForeignKey(e => e.UserId)

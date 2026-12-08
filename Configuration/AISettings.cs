@@ -9,6 +9,9 @@ namespace PostFlow.Configuration
 
         /// <summary>Danh sách model Gemini thử lần lượt. Để trống thì dùng danh sách mặc định trong GeminiClient.</summary>
         public List<string> GeminiModels { get; set; } = new();
+
+        /// <summary>Danh sách model Gemini sinh ảnh thử lần lượt.</summary>
+        public List<string> GeminiImageModels { get; set; } = new();
     }
 
     public class OpenRouterSettings
