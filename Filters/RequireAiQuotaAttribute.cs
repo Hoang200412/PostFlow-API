@@ -2,9 +2,9 @@ using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using PostFlow.Services.Interfaces;
 
@@ -18,6 +18,12 @@ namespace PostFlow.Filters
     public sealed class RequireAiQuotaAttribute : Attribute, IAsyncActionFilter
     {
         public const string ExceededCode = "AI_QUOTA_EXCEEDED";
+        private readonly AiQuotaType _quotaType;
+
+        public RequireAiQuotaAttribute(AiQuotaType quotaType = AiQuotaType.General)
+        {
+            _quotaType = quotaType;
+        }
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
@@ -29,19 +35,27 @@ namespace PostFlow.Filters
             }
 
             var quota = context.HttpContext.RequestServices.GetRequiredService<IAiQuotaService>();
-            var consume = await quota.TryConsumeAsync(userId);
+            var consume = await quota.TryConsumeAsync(userId, _quotaType);
 
             if (!consume.Allowed)
             {
                 var status = consume.Status;
+                var isImage = _quotaType == AiQuotaType.Image;
+                var limit = isImage ? status.ImageLimit : status.Limit + status.Bonus;
+                var used = isImage ? status.ImageUsed : status.Used;
+                var message = isImage
+                    ? $"Bạn đã dùng hết {limit} lượt tạo ảnh AI trong ngày của gói {status.Plan}. Hạn mức sẽ được làm mới lúc 00:00 (giờ Việt Nam)."
+                    : "Bạn đã dùng hết lượt AI trong ngày. Hạn mức sẽ được làm mới lúc 00:00 (giờ Việt Nam).";
+
                 context.Result = new ObjectResult(new
                 {
                     statusCode = StatusCodes.Status429TooManyRequests,
                     code = ExceededCode,
-                    message = "Bạn đã dùng hết lượt AI trong ngày. Hạn mức sẽ được làm mới lúc 00:00 (giờ Việt Nam).",
+                    quotaType = _quotaType.ToString(),
+                    message,
                     plan = status.Plan,
-                    limit = status.Limit + status.Bonus,
-                    used = status.Used,
+                    limit,
+                    used,
                     resetAt = status.ResetAt,
                     timestamp = DateTime.UtcNow
                 })
@@ -57,7 +71,7 @@ namespace PostFlow.Filters
                 || (executed.Result is IStatusCodeActionResult { StatusCode: >= 400 });
             if (failed)
             {
-                await quota.RefundAsync(userId);
+                await quota.RefundAsync(userId, _quotaType);
             }
         }
     }

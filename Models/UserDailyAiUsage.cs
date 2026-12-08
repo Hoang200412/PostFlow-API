@@ -12,6 +12,9 @@ namespace PostFlow.Models
 
         public int RequestCount { get; set; }
 
+        /// <summary>Số lượt tạo ảnh AI của người dùng trong ngày.</summary>
+        public int ImageCount { get; set; }
+
         /// <summary>Số lượt admin tặng thêm riêng cho ngày này; tự mất khi sang ngày mới.</summary>
         public int BonusCount { get; set; }
 

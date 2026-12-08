@@ -63,7 +63,7 @@ public class PostsController : ControllerBase
     }
 
     [HttpPost("generate")]
-    [RequireAiQuota]
+    [RequireAiQuota(AiQuotaType.Image)]
     public async Task<ActionResult<PostDto>> Generate([FromBody] GeneratePostRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(CurrentUserId)) return Unauthorized();

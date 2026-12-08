@@ -883,6 +883,9 @@ namespace PostFlow.Migrations
                     b.Property<int>("BonusCount")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ImageCount")
+                        .HasColumnType("integer");
+
                     b.Property<int>("RequestCount")
                         .HasColumnType("integer");
 

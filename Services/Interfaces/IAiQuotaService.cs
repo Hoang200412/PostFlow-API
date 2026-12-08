@@ -3,6 +3,12 @@ using System.Threading.Tasks;
 
 namespace PostFlow.Services.Interfaces
 {
+    public enum AiQuotaType
+    {
+        General,
+        Image
+    }
+
     /// <summary>Trạng thái hạn mức gọi AI trong ngày của một người dùng.</summary>
     /// <param name="Plan">Gói dịch vụ hiện tại (Trial / Pro).</param>
     /// <param name="Limit">Hạn mức gốc trong ngày; -1 nghĩa là không giới hạn.</param>
@@ -18,7 +24,11 @@ namespace PostFlow.Services.Interfaces
         int Used,
         int Remaining,
         bool IsUnlimited,
-        DateTime ResetAt);
+        DateTime ResetAt,
+        int ImageLimit = 3,
+        int ImageUsed = 0,
+        int ImageRemaining = 3,
+        bool IsImageUnlimited = false);
 
     public sealed record AiQuotaConsumeResult(bool Allowed, AiQuotaStatus Status);
 
@@ -30,9 +40,9 @@ namespace PostFlow.Services.Interfaces
         /// <summary>
         /// Trừ 1 lượt gọi AI một cách atomic. Trả về Allowed=false (không trừ) nếu user đã dùng hết hạn mức hôm nay.
         /// </summary>
-        Task<AiQuotaConsumeResult> TryConsumeAsync(string userId);
+        Task<AiQuotaConsumeResult> TryConsumeAsync(string userId, AiQuotaType type = AiQuotaType.General);
 
         /// <summary>Hoàn lại 1 lượt (dùng khi lần gọi AI thất bại không do người dùng).</summary>
-        Task RefundAsync(string userId);
+        Task RefundAsync(string userId, AiQuotaType type = AiQuotaType.General);
     }
 }
