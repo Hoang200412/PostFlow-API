@@ -24,6 +24,10 @@ namespace PostFlow.Models.DTOs.Responses
     {
         public static SocialAccountDto ToDto(this SocialAccount account)
         {
+            var utcExpiresAt = account.TokenExpiresAt.HasValue
+                ? DateTime.SpecifyKind(account.TokenExpiresAt.Value, DateTimeKind.Utc)
+                : (DateTime?)null;
+
             return new SocialAccountDto
             {
                 Id = account.Id,
@@ -31,14 +35,14 @@ namespace PostFlow.Models.DTOs.Responses
                 Platform = account.Platform,
                 AccountName = account.AccountName,
                 ChannelIdOrPageId = account.ChannelIdOrPageId,
-                TokenExpiresAt = account.TokenExpiresAt,
+                TokenExpiresAt = utcExpiresAt,
                 IsActive = account.IsActive,
                 NeedsReconnect = account.NeedsReconnect,
-                IsTokenExpired = account.TokenExpiresAt.HasValue
-                    && account.TokenExpiresAt.Value <= DateTime.UtcNow
+                IsTokenExpired = utcExpiresAt.HasValue
+                    && utcExpiresAt.Value <= DateTime.UtcNow
                     && string.IsNullOrEmpty(account.RefreshToken),
                 LastTokenError = account.LastTokenError,
-                CreatedAt = account.CreatedAt
+                CreatedAt = DateTime.SpecifyKind(account.CreatedAt, DateTimeKind.Utc)
             };
         }
     }

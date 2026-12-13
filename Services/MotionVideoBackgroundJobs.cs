@@ -18,6 +18,7 @@ public class MotionVideoBackgroundJobs
     private readonly MotionVideoJobManager _jobs;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ITtsService _ttsService;
+    private readonly IVideoThumbnailService _thumbnailService;
     private readonly ILogger<MotionVideoBackgroundJobs> _logger;
     private readonly StockVideoSettings _settings;
 
@@ -27,6 +28,7 @@ public class MotionVideoBackgroundJobs
         MotionVideoJobManager jobs,
         IHttpClientFactory httpClientFactory,
         ITtsService ttsService,
+        IVideoThumbnailService thumbnailService,
         IOptions<StockVideoSettings> settings,
         ILogger<MotionVideoBackgroundJobs> logger)
     {
@@ -35,6 +37,7 @@ public class MotionVideoBackgroundJobs
         _jobs = jobs;
         _httpClientFactory = httpClientFactory;
         _ttsService = ttsService;
+        _thumbnailService = thumbnailService;
         _settings = settings.Value;
         _logger = logger;
     }
@@ -120,6 +123,7 @@ public class MotionVideoBackgroundJobs
             {
                 video.LocalFilePath = await _storage.SaveFileAsync(stream, $"videos/{userId}", $"{Guid.NewGuid():N}.mp4", "video/mp4");
             }
+            video.ThumbnailPath = await _thumbnailService.GenerateAndUploadThumbnailAsync(userId, finalPath);
             _context.VideoAssets.Add(video);
             await _context.SaveChangesAsync();
             var url = await _storage.GeneratePresignedDownloadUrlAsync(video.LocalFilePath);

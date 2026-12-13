@@ -25,6 +25,7 @@ namespace PostFlow.Services
         private readonly IStorageService _storageService;
         private readonly IPublishingService _publishingService;
         private readonly IBackgroundJobClient _backgroundJobClient;
+        private readonly IVideoThumbnailService _thumbnailService;
         private readonly CloudflareR2Settings _r2Settings;
 
         public VideoAssetService(
@@ -32,12 +33,14 @@ namespace PostFlow.Services
             IStorageService storageService,
             IPublishingService publishingService,
             IBackgroundJobClient backgroundJobClient,
+            IVideoThumbnailService thumbnailService,
             IOptions<CloudflareR2Settings> r2Settings)
         {
             _context = context;
             _storageService = storageService;
             _publishingService = publishingService;
             _backgroundJobClient = backgroundJobClient;
+            _thumbnailService = thumbnailService;
             _r2Settings = r2Settings.Value;
         }
 
@@ -89,7 +92,7 @@ namespace PostFlow.Services
             return video.ToDto();
         }
 
-        public async Task<VideoAssetDto> UploadVideoAsync(string userId, IFormFile file, string? title, string? description, List<string>? tags, int? durationSeconds = null)
+        public async Task<VideoAssetDto> UploadVideoAsync(string userId, IFormFile file, string? title, string? description, List<string>? tags, int? durationSeconds = null, IFormFile? thumbnail = null)
         {
             if (file.Length <= 0)
             {
@@ -152,9 +155,32 @@ namespace PostFlow.Services
                 video.LocalFilePath = storagePath;
             }
 
+            if (thumbnail != null && thumbnail.Length > 0 && thumbnail.Length <= 5L * 1024 * 1024)
+            {
+                var thumbExt = Path.GetExtension(thumbnail.FileName).ToLowerInvariant();
+                var allowedThumbExts = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+                if (Array.Exists(allowedThumbExts, e => e == thumbExt))
+                {
+                    var thumbContentType = thumbExt switch
+                    {
+                        ".png" => "image/png",
+                        ".webp" => "image/webp",
+                        _ => "image/jpeg"
+                    };
+                    using var thumbStream = thumbnail.OpenReadStream();
+                    video.ThumbnailPath = await _storageService.SaveFileAsync(
+                        thumbStream, $"thumbnails/{userId}", $"{Guid.NewGuid():N}{thumbExt}", thumbContentType);
+                }
+            }
+
             video.DurationSeconds = finalDuration;
             _context.VideoAssets.Add(video);
             await _context.SaveChangesAsync();
+
+            if (string.IsNullOrEmpty(video.ThumbnailPath))
+            {
+                _backgroundJobClient.Enqueue<VideoAssetService>(s => s.BackfillThumbnailJobAsync(video.Id));
+            }
 
             return video.ToDto();
         }
@@ -320,6 +346,7 @@ namespace PostFlow.Services
                 }
 
                 await _context.SaveChangesAsync();
+                _backgroundJobClient.Enqueue<VideoAssetService>(s => s.BackfillThumbnailJobAsync(video.Id));
                 return new { message = "Upload successful", localPath = video.LocalFilePath };
             }
             finally
@@ -373,6 +400,11 @@ namespace PostFlow.Services
             video.Status = "Ready";
             await _context.SaveChangesAsync();
 
+            if (string.IsNullOrEmpty(video.ThumbnailPath) && !string.IsNullOrEmpty(video.LocalFilePath))
+            {
+                _backgroundJobClient.Enqueue<VideoAssetService>(s => s.BackfillThumbnailJobAsync(video.Id));
+            }
+
             var postingJobs = new List<UploadJob>();
 
             if (request.ChannelIds != null && request.ChannelIds.Length > 0)
@@ -396,6 +428,32 @@ namespace PostFlow.Services
                 videoId = video.Id,
                 postingJobs = postingJobs.Select(j => new { j.Id, j.Platform, j.Status, j.ScheduledAt })
             };
+        }
+
+        public async Task BackfillThumbnailJobAsync(string videoId)
+        {
+            var video = await _context.VideoAssets
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(v => v.Id == videoId);
+
+            if (video == null || !string.IsNullOrEmpty(video.ThumbnailPath) || string.IsNullOrEmpty(video.LocalFilePath))
+            {
+                return;
+            }
+
+            var presignedUrl = await _storageService.GeneratePresignedDownloadUrlAsync(video.LocalFilePath);
+            if (string.IsNullOrEmpty(presignedUrl))
+            {
+                return;
+            }
+
+            var thumbKey = await _thumbnailService.GenerateAndUploadThumbnailAsync(video.UserId, presignedUrl);
+            if (!string.IsNullOrEmpty(thumbKey))
+            {
+                video.ThumbnailPath = thumbKey;
+                video.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+            }
         }
 
         private static string GetFFprobePath()

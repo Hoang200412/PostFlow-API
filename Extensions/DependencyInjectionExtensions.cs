@@ -30,6 +30,13 @@ public static class DependencyInjectionExtensions
         services.Configure<ExplainerVideoSettings>(configuration.GetSection(ExplainerVideoSettings.SectionName));
         services.Configure<TrendCollectionSettings>(configuration.GetSection(TrendCollectionSettings.SectionName));
         services.Configure<PostFlowTtsSettings>(configuration.GetSection(PostFlowTtsSettings.SectionName));
+        services.Configure<CloudflareAISettings>(configuration.GetSection(CloudflareAISettings.SectionName));
+
+        services.AddHttpClient<ICloudflareAiClient, CloudflareAiClient>((sp, client) =>
+        {
+            var cfSettings = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CloudflareAISettings>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Max(15, cfSettings.TimeoutSeconds));
+        });
 
         services.AddHttpClient<ITtsService, PostFlowTtsService>((sp, client) =>
         {
@@ -109,6 +116,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<ITrendService, TrendService>();
         services.AddScoped<IPostService, PostService>();
         services.AddScoped<IImageGenerationService, ImageGenerationService>();
+        services.AddScoped<IVideoThumbnailService, VideoThumbnailService>();
 
         return services;
     }

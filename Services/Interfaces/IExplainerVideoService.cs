@@ -27,6 +27,16 @@ namespace PostFlow.Services.Interfaces
         Task<ExplainerStoryboardResponse> GenerateStoryboardAsync(string userId, ExplainerRenderRequest request);
 
         /// <summary>
+        /// Tạo tác vụ sinh ảnh minh họa (chưa gọi TTS/Remotion) ngầm qua Hangfire
+        /// </summary>
+        string CreateDraftJob(string userId, ExplainerRenderRequest request);
+
+        /// <summary>
+        /// Tạo tác vụ ghép giọng đọc & đồng bộ Remotion Preview sau khi người dùng đã duyệt ảnh
+        /// </summary>
+        string CreatePreparePreviewJob(string userId, ExplainerRenderRequest request);
+
+        /// <summary>
         /// Tạo tác vụ kết xuất video ngầm (Hangfire Job)
         /// </summary>
         string CreateRenderJob(string userId, ExplainerRenderRequest request);

@@ -14,10 +14,18 @@ namespace PostFlow.Services.AI
             return schema;
         }
 
-        private static Dictionary<string, object> Int(string? description = null) =>
+        private static Dictionary<string, object> Int(string? description = null, bool nullable = false)
+        {
+            var schema = new Dictionary<string, object> { ["type"] = "INTEGER" };
+            if (description != null) schema["description"] = description;
+            if (nullable) schema["nullable"] = true;
+            return schema;
+        }
+
+        private static Dictionary<string, object> Num(string? description = null) =>
             description == null
-                ? new Dictionary<string, object> { ["type"] = "INTEGER" }
-                : new Dictionary<string, object> { ["type"] = "INTEGER", ["description"] = description };
+                ? new Dictionary<string, object> { ["type"] = "NUMBER" }
+                : new Dictionary<string, object> { ["type"] = "NUMBER", ["description"] = description };
 
         private static Dictionary<string, object> Bool() => new() { ["type"] = "BOOLEAN" };
 
@@ -80,8 +88,30 @@ namespace PostFlow.Services.AI
             var codeSnippet = Obj(new()
             {
                 ["language"] = Str(),
-                ["code"] = Str()
+                ["code"] = Str(),
+                ["highlightLine"] = Int("Số thứ tự dòng code cần làm nổi bật (1-based)", nullable: true)
             }, new[] { "language", "code" }, nullable: true, description: "BẮT BUỘC điền đầy đủ khi type='code-snippet'.");
+
+            var timelineItem = Obj(new()
+            {
+                ["label"] = Str(),
+                ["description"] = Str(nullable: true),
+                ["date"] = Str(nullable: true)
+            }, new[] { "label" });
+
+            var barItem = Obj(new()
+            {
+                ["label"] = Str(),
+                ["value"] = Num("Giá trị số của cột"),
+                ["suffix"] = Str(nullable: true)
+            }, new[] { "label", "value" });
+
+            var quoteObj = Obj(new()
+            {
+                ["quote"] = Str(),
+                ["author"] = Str(nullable: true),
+                ["role"] = Str(nullable: true)
+            }, new[] { "quote" }, nullable: true, description: "BẮT BUỘC điền khi type='quote'.");
 
             var scene = Obj(new()
             {
@@ -91,22 +121,41 @@ namespace PostFlow.Services.AI
                     ExplainerSceneTypes.Flowchart,
                     ExplainerSceneTypes.CardComparison,
                     ExplainerSceneTypes.MetricHighlight,
-                    ExplainerSceneTypes.CodeSnippet),
+                    ExplainerSceneTypes.CodeSnippet,
+                    ExplainerSceneTypes.BarChart,
+                    ExplainerSceneTypes.Timeline,
+                    ExplainerSceneTypes.KeyTakeaway,
+                    ExplainerSceneTypes.Quote),
                 ["visualIcon"] = Str(),
                 ["tags"] = ArrayOf(Str(), nullable: true),
                 ["title"] = Str(),
                 ["subtitle"] = Str(nullable: true),
                 ["narration"] = Str("Lời thoại tiếng Việt, đọc thành tiếng, không ký hiệu đặc biệt"),
                 ["durationInFrames"] = Int("Số khung hình ở 30fps (ước lượng)"),
+                ["bgPrompt"] = Str("Với story/ads: BẮT BUỘC 25-45 từ tiếng Anh mô tả trọn vẹn cả bối cảnh, hành động của nhân vật có mặt trong cảnh, ánh sáng và góc máy. Với tech: để null.", nullable: true),
+                ["charactersInScene"] = ArrayOf(Str(), nullable: true, description: "Với story: danh sách id nhân vật (khớp với characterProfiles[].id) THỰC SỰ xuất hiện trong cảnh này; [] nếu cảnh thuần phong cảnh."),
                 ["flowchartNodes"] = ArrayOf(flowchartNode, nullable: true, description: "BẮT BUỘC điền 3-4 node khi type='flowchart'."),
                 ["comparisonCards"] = ArrayOf(comparisonCard, nullable: true, description: "BẮT BUỘC điền đúng 2 thẻ (1 thẻ isWinner=true) khi type='card-comparison'."),
                 ["metric"] = metric,
-                ["codeSnippet"] = codeSnippet
-            }, new[] { "id", "type", "title", "narration", "durationInFrames" });
+                ["codeSnippet"] = codeSnippet,
+                ["barItems"] = ArrayOf(barItem, nullable: true, description: "BẮT BUỘC điền 3-5 cột khi type='bar-chart'."),
+                ["timelineItems"] = ArrayOf(timelineItem, nullable: true, description: "BẮT BUỘC điền 3-4 mốc khi type='timeline'."),
+                ["takeaways"] = ArrayOf(Str(), nullable: true, description: "BẮT BUỘC điền 3-4 ý chính khi type='key-takeaway'."),
+                ["quote"] = quoteObj
+            }, new[] { "id", "type", "title", "narration", "durationInFrames", "bgPrompt" });
+
+            var characterProfile = Obj(new()
+            {
+                ["id"] = Str("Mã ngắn không dấu của nhân vật (vd: tho, rua, co_be, soi)"),
+                ["appearance"] = Str("Mô tả cố định 15-25 từ tiếng Anh về ngoại hình riêng của nhân vật này (loài/tuổi, gương mặt, màu mắt/lông/tóc, trang phục, phụ kiện)")
+            }, new[] { "id", "appearance" });
 
             return Obj(new()
             {
                 ["title"] = Str(),
+                ["stylePackId"] = StrEnum("neon", "paper", "education", "newsroom", "lifestyle"),
+                ["voiceId"] = Str(nullable: true),
+                ["characterProfiles"] = ArrayOf(characterProfile, nullable: true, description: "Với story: hồ sơ ngoại hình cố định cho TỪNG nhân vật riêng biệt trong truyện. Với tech/ads: null hoặc []."),
                 ["totalEstimatedSeconds"] = Int(),
                 ["scenes"] = ArrayOf(scene)
             }, new[] { "title", "totalEstimatedSeconds", "scenes" });
@@ -124,7 +173,11 @@ namespace PostFlow.Services.AI
                     ExplainerSceneTypes.Flowchart,
                     ExplainerSceneTypes.CardComparison,
                     ExplainerSceneTypes.MetricHighlight,
-                    ExplainerSceneTypes.CodeSnippet)
+                    ExplainerSceneTypes.CodeSnippet,
+                    ExplainerSceneTypes.BarChart,
+                    ExplainerSceneTypes.Timeline,
+                    ExplainerSceneTypes.KeyTakeaway,
+                    ExplainerSceneTypes.Quote)
             }, new[] { "title", "description", "layoutType" });
 
             return Obj(new()

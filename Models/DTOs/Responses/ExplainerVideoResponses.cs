@@ -21,8 +21,18 @@ namespace PostFlow.Models.DTOs.Responses
         public string Topic { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
         public string AspectRatio { get; set; } = "16:9";
+        public string? StylePackId { get; set; }
+        public string? VoiceId { get; set; }
+        public string? CharacterBible { get; set; }
+        public List<CharacterProfileDto>? CharacterProfiles { get; set; }
         public List<ExplainerSceneDto> Scenes { get; set; } = new();
         public int TotalEstimatedSeconds { get; set; }
+    }
+
+    public class CharacterProfileDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Appearance { get; set; } = string.Empty;
     }
 
     public class ExplainerJobCreatedResponse
@@ -42,6 +52,7 @@ namespace PostFlow.Models.DTOs.Responses
         public string CurrentStep { get; set; } = string.Empty;
         public ExplainerResearchResponse? ResearchData { get; set; }
         public ExplainerStoryboardResponse? StoryboardData { get; set; }
+        public PostFlow.Services.Interfaces.RemotionRenderProps? DraftProps { get; set; }
         public string? VideoAssetId { get; set; }
         public string? VideoDownloadUrl { get; set; }
         public string? ErrorMessage { get; set; }

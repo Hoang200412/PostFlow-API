@@ -79,14 +79,24 @@ namespace PostFlow.Services.Explainer
         {
             var text = (title ?? string.Empty).ToLowerInvariant();
 
-            if (ExplainerCategories.IsFinance(category))
+            if (ExplainerCategories.IsStory(category))
+            {
+                return sceneType switch
+                {
+                    ExplainerSceneTypes.Timeline => "activity",
+                    ExplainerSceneTypes.Quote => "sparkles",
+                    _ => "sparkles"
+                };
+            }
+
+            if (ExplainerCategories.IsAds(category))
             {
                 return FindIcon(FinanceIconRules, text) ?? sceneType switch
                 {
-                    ExplainerSceneTypes.Flowchart => "trending-up",
-                    ExplainerSceneTypes.CardComparison => "piechart",
-                    ExplainerSceneTypes.MetricHighlight => "coins",
-                    _ => "dollar"
+                    ExplainerSceneTypes.Flowchart => "zap",
+                    ExplainerSceneTypes.CardComparison => "layers",
+                    ExplainerSceneTypes.MetricHighlight => "target",
+                    _ => "sparkles"
                 };
             }
 
@@ -242,17 +252,21 @@ namespace PostFlow.Services.Explainer
             ExplainerSceneTypes.CardComparison => (scene.ComparisonCards?.Count ?? 0) < 2,
             ExplainerSceneTypes.MetricHighlight => string.IsNullOrWhiteSpace(scene.Metric?.Value),
             ExplainerSceneTypes.CodeSnippet => string.IsNullOrWhiteSpace(scene.CodeSnippet?.Code),
+            ExplainerSceneTypes.BarChart => (scene.BarItems?.Count ?? 0) < 2,
+            ExplainerSceneTypes.Timeline => (scene.TimelineItems?.Count ?? 0) < 2,
+            ExplainerSceneTypes.KeyTakeaway => (scene.Takeaways?.Count ?? 0) < 2,
+            ExplainerSceneTypes.Quote => string.IsNullOrWhiteSpace(scene.Quote?.Quote),
             _ => false
         };
 
         /// <summary>Icon mặc định khi scene chưa có icon.</summary>
         public static string DefaultIcon(string? category) =>
-            ExplainerCategories.IsFinance(category) ? "dollar" : "sparkles";
+            ExplainerCategories.IsAds(category) ? "target" : "sparkles";
 
         /// <summary>Đảm bảo scene có Type chuẩn hóa, Category và VisualIcon hợp lệ.</summary>
         public static void ApplyDefaults(IEnumerable<ExplainerSceneDto> scenes, string? category)
         {
-            var resolvedCategory = category ?? ExplainerCategories.Tech;
+            var resolvedCategory = ExplainerCategories.Normalize(category);
             foreach (var scene in scenes)
             {
                 scene.Type = (scene.Type ?? ExplainerSceneTypes.Hero).Trim().ToLowerInvariant();

@@ -17,6 +17,8 @@ namespace PostFlow.Models.DTOs.Requests
 
         public int? DurationSeconds { get; set; }
 
+        public IFormFile? Thumbnail { get; set; }
+
         public List<string> GetTagList()
         {
             if (string.IsNullOrWhiteSpace(Tags)) return new List<string>();

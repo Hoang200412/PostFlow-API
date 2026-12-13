@@ -23,11 +23,16 @@ namespace PostFlow.Services.Interfaces
 
     public sealed record RemotionTheme(string PrimaryColor, string AccentColor, string BackgroundColor)
     {
-        public static RemotionTheme Finance { get; } = new("#eab308", "#10b981", "#05130f");
+        public static RemotionTheme Story { get; } = new("#f59e0b", "#b45309", "#f7f3e8");
+        public static RemotionTheme Ads { get; } = new("#f97316", "#db2777", "#1a100d");
         public static RemotionTheme Tech { get; } = new("#3b82f6", "#8b5cf6", "#07090e");
 
-        public static RemotionTheme ForCategory(string? category) =>
-            ExplainerCategories.IsFinance(category) ? Finance : Tech;
+        public static RemotionTheme ForCategory(string? category)
+        {
+            if (ExplainerCategories.IsStory(category)) return Story;
+            if (ExplainerCategories.IsAds(category)) return Ads;
+            return Tech;
+        }
     }
 
     /// <summary>Props truyền vào composition Remotion (tên thuộc tính được serialize theo camelCase).</summary>
@@ -40,7 +45,9 @@ namespace PostFlow.Services.Interfaces
         IReadOnlyList<RemotionSubtitle> Subtitles,
         IReadOnlyList<RemotionChapter> Chapters,
         IReadOnlyList<ExplainerSceneDto> Scenes,
-        RemotionTheme Theme);
+        RemotionTheme Theme,
+        string? StylePackId = null,
+        string? VoiceId = null);
 
     public interface IRemotionRenderer
     {

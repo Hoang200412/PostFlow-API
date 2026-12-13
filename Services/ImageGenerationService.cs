@@ -4,6 +4,8 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using PostFlow.Configuration;
 using PostFlow.Services.Interfaces;
 
 namespace PostFlow.Services;
@@ -11,17 +13,23 @@ namespace PostFlow.Services;
 public class ImageGenerationService : IImageGenerationService
 {
     private readonly IGeminiClient _geminiClient;
+    private readonly ICloudflareAiClient _cloudflareAiClient;
+    private readonly CloudflareAISettings _cfSettings;
     private readonly IStorageService _storageService;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<ImageGenerationService> _logger;
 
     public ImageGenerationService(
         IGeminiClient geminiClient,
+        ICloudflareAiClient cloudflareAiClient,
+        IOptions<CloudflareAISettings> cfSettings,
         IStorageService storageService,
         IHttpClientFactory httpClientFactory,
         ILogger<ImageGenerationService> logger)
     {
         _geminiClient = geminiClient;
+        _cloudflareAiClient = cloudflareAiClient;
+        _cfSettings = cfSettings.Value;
         _storageService = storageService;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -62,6 +70,58 @@ public class ImageGenerationService : IImageGenerationService
 
         _logger.LogInformation("Đã sinh ảnh qua {Model} và lưu R2: {Key}", result.Model, objectKey);
         return publicUrl;
+    }
+
+    public async Task<string> GenerateSceneImageAsync(
+        string userId,
+        string prompt,
+        string aspectRatio,
+        bool isEntity = false,
+        string? styleAnchor = null,
+        long? seed = null,
+        CancellationToken cancellationToken = default)
+    {
+        var fullPrompt = BuildImagePrompt(prompt, styleAnchor, hasReference: false);
+
+        if (_cloudflareAiClient.IsEnabled)
+        {
+            try
+            {
+                var imageBytes = await _cloudflareAiClient.GenerateImageAsync(fullPrompt, cancellationToken);
+
+                var folderName = $"explainer/{userId}/{DateTime.UtcNow:yyyy}/{DateTime.UtcNow:MM}";
+                var fileName = $"bg_{Guid.NewGuid():N}.jpg";
+                using var ms = new MemoryStream(imageBytes);
+                var objectKey = await _storageService.SaveFileAsync(ms, folderName, fileName, "image/jpeg");
+                var publicUrl = await _storageService.GeneratePresignedDownloadUrlAsync(objectKey, 24 * 365);
+
+                _logger.LogInformation("Đã sinh ảnh qua Cloudflare Workers AI và lưu R2: {Key}", objectKey);
+                return publicUrl;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                if (!_cfSettings.FallbackToGemini)
+                {
+                    _logger.LogWarning(ex, "Cloudflare Workers AI lỗi và FallbackToGemini=false.");
+                    throw new InvalidOperationException($"Cloudflare Workers AI lỗi ({ex.Message}) và đã tắt fallback Gemini.", ex);
+                }
+
+                _logger.LogWarning(ex, "Cloudflare Workers AI lỗi, fallback sang Gemini.");
+            }
+        }
+
+        if (!_cfSettings.FallbackToGemini)
+        {
+            throw new InvalidOperationException("Cloudflare Workers AI chưa bật/thiếu ApiToken và FallbackToGemini=false.");
+        }
+
+        return await GenerateImageUrlAsync(
+            userId,
+            fullPrompt,
+            aspectRatio,
+            style: null,
+            referenceImageUrl: null,
+            cancellationToken: cancellationToken);
     }
 
     private static string BuildImagePrompt(string prompt, string? style, bool hasReference)

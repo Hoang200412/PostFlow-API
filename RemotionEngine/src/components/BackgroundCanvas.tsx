@@ -6,7 +6,7 @@ import { isLightPack } from "../themes";
 interface BackgroundCanvasProps {
   primaryColor?: string;
   accentColor?: string;
-  style?: "aurora" | "dotgrid" | "paper" | "mesh" | "none";
+  style?: "aurora" | "dotgrid" | "paper" | "mesh" | "cybergrid" | "circuit" | "none";
 }
 
 export const BackgroundCanvas: React.FC<BackgroundCanvasProps> = ({
@@ -50,13 +50,17 @@ export const BackgroundCanvas: React.FC<BackgroundCanvasProps> = ({
     aurora: `radial-gradient(circle at ${driftA.x}% ${driftA.y}%, ${primaryColor}${blobAlpha}, transparent 38%), radial-gradient(circle at ${driftB.x}% ${driftB.y}%, ${accentColor}${blobAlpha}, transparent 40%), ${base}`,
     mesh: `radial-gradient(circle at ${driftA.x}% ${driftA.y}%, ${primaryColor}${blobAlpha}, transparent 40%), radial-gradient(circle at ${driftB.x}% ${driftB.y}%, ${accentColor}${blobAlpha}, transparent 44%), ${base}`,
     dotgrid: `radial-gradient(circle at 50% 45%, ${primaryColor}22, transparent 50%), ${base}`,
+    cybergrid: `radial-gradient(circle at 50% 30%, ${primaryColor}28, transparent 55%), radial-gradient(circle at ${driftB.x}% ${driftB.y}%, ${accentColor}20, transparent 48%), ${base}`,
+    circuit: `radial-gradient(circle at ${driftA.x}% ${driftA.y}%, ${primaryColor}24, transparent 46%), radial-gradient(circle at 80% 80%, ${accentColor}22, transparent 45%), ${base}`,
     paper: `linear-gradient(135deg, ${base} 0%, ${light ? "#ede7d9" : base} 100%)`,
     none: base,
   };
 
   const dotColor = light ? "rgba(15, 23, 42, 0.10)" : "rgba(255, 255, 255, 0.08)";
-  const showParticles = style === "aurora" || style === "dotgrid" || style === "mesh";
+  const gridLineColor = light ? "rgba(15, 23, 42, 0.07)" : `${primaryColor}1a`;
+  const showParticles = style === "aurora" || style === "dotgrid" || style === "mesh" || style === "cybergrid" || style === "circuit";
   const particleColor = light ? primaryColor : "#ffffff";
+  const scanlineY = (frame * 1.4) % 120;
 
   return (
     <div
@@ -91,6 +95,55 @@ export const BackgroundCanvas: React.FC<BackgroundCanvasProps> = ({
             pointerEvents: "none",
           }}
         />
+      )}
+      {style === "cybergrid" && (
+        <>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              backgroundImage: `linear-gradient(${gridLineColor} 1px, transparent 1px), linear-gradient(90deg, ${gridLineColor} 1px, transparent 1px)`,
+              backgroundSize: "56px 56px",
+              backgroundPosition: `0 ${(frame * 0.45) % 56}px`,
+              pointerEvents: "none",
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: `${scanlineY - 10}%`,
+              height: 120,
+              background: `linear-gradient(180deg, transparent, ${primaryColor}18, transparent)`,
+              pointerEvents: "none",
+            }}
+          />
+        </>
+      )}
+      {style === "circuit" && (
+        <svg
+          viewBox="0 0 1920 1080"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0.35, pointerEvents: "none" }}
+        >
+          {[
+            "M 0 220 H 420 L 500 300 H 920",
+            "M 1920 340 H 1460 L 1380 260 H 980",
+            "M 0 780 H 540 L 620 700 H 1120",
+            "M 1920 860 H 1340 L 1260 780 H 860",
+          ].map((d, idx) => (
+            <path
+              key={idx}
+              d={d}
+              fill="none"
+              stroke={idx % 2 === 0 ? primaryColor : accentColor}
+              strokeWidth="2.5"
+              strokeDasharray="18 14"
+              strokeDashoffset={-frame * (idx % 2 === 0 ? 2.2 : -1.8)}
+            />
+          ))}
+        </svg>
       )}
 
       {/* Floating particles, rising slowly */}

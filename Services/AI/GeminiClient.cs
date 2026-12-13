@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -20,7 +21,9 @@ namespace PostFlow.Services.AI
         private const string ApiKeyHeader = "x-goog-api-key";
         private const string ApiKeyEnvironmentVariable = "GEMINI_API_KEY";
         internal const double DefaultTemperature = 0.6;
-        private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(100);
+        private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(35);
+        private static readonly TimeSpan UnhealthyCooldown = TimeSpan.FromMinutes(2);
+        private static readonly ConcurrentDictionary<string, DateTime> UnhealthyUntil = new(StringComparer.OrdinalIgnoreCase);
 
         internal static TimeSpan TransientRetryDelay { get; set; } = TimeSpan.FromSeconds(3);
 
@@ -66,16 +69,26 @@ namespace PostFlow.Services.AI
             client.Timeout = RequestTimeout;
 
             var errors = new List<string>();
-            foreach (var model in ResolveModels())
+            var now = DateTime.UtcNow;
+            var orderedModels = ResolveModels()
+                .OrderBy(m => UnhealthyUntil.TryGetValue(m, out var until) && until > now ? 1 : 0)
+                .ToList();
+
+            foreach (var model in orderedModels)
             {
                 try
                 {
                     var text = await TryGenerateWithModelAsync(client, apiKey, model, prompt, options, errors, cancellationToken);
-                    if (!string.IsNullOrWhiteSpace(text)) return new GeminiResult(text, model);
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        UnhealthyUntil.TryRemove(model, out _);
+                        return new GeminiResult(text, model);
+                    }
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
-                    _logger.LogWarning(ex, "Model Gemini {Model} thất bại", model);
+                    UnhealthyUntil[model] = DateTime.UtcNow.Add(UnhealthyCooldown);
+                    _logger.LogWarning(ex, "Model Gemini {Model} thất bại (tạm hạ ưu tiên 2 phút)", model);
                     errors.Add($"Gemini {model}: {ex.Message}");
                 }
             }
@@ -269,8 +282,9 @@ namespace PostFlow.Services.AI
 
                 if (response.Transient)
                 {
-                    await Task.Delay(TransientRetryDelay, cancellationToken);
-                    response = await SendAsync(client, apiKey, model, payload, cancellationToken);
+                    // Đánh dấu model đang quá tải (503/429) để chuyển nhanh sang model khác thay vì kẹt chờ.
+                    UnhealthyUntil[model] = DateTime.UtcNow.Add(UnhealthyCooldown);
+                    break;
                 }
 
                 if (response.HasText) return response.Text;

@@ -21,20 +21,19 @@ namespace PostFlow.Services.Explainer
             }
             """;
 
-        public const string FinanceFlowchart = """
+        public const string AdsFlowchart = """
             {
               "id": "s2",
               "type": "flowchart",
-              "visualIcon": "trending-up",
-              "title": "Quy Trình Quản Lý & Tăng Trưởng Vốn",
-              "subtitle": "Dòng tiền luân chuyển thông minh",
-              "narration": "Lời thoại phân tích các bước vận hành dòng tiền",
+              "visualIcon": "sparkles",
+              "title": "Hành Trình Trải Nghiệm Sản Phẩm",
+              "subtitle": "3 bước giải quyết vấn đề tức thì",
+              "narration": "Lời thoại giới thiệu cách sản phẩm giải quyết nỗi đau khách hàng nhanh chóng",
               "durationInFrames": 150,
               "flowchartNodes": [
-                { "id": "1", "label": "Thu Nhập", "sublabel": "Dòng tiền vào", "icon": "wallet", "status": "normal" },
-                { "id": "2", "label": "Chi Phí Cố Định", "sublabel": "Quy tắc 50%", "icon": "creditcard", "status": "normal" },
-                { "id": "3", "label": "Quỹ Đầu Tư", "sublabel": "Tích lũy tài sản", "icon": "trending-up", "status": "highlight" },
-                { "id": "4", "label": "Tự Do Tài Chính", "sublabel": "Lợi nhuận kép", "icon": "coins", "status": "active" }
+                { "id": "1", "label": "Vấn Đề", "sublabel": "Nỗi đau hiện tại", "icon": "target", "status": "normal" },
+                { "id": "2", "label": "Giải Pháp", "sublabel": "Sử dụng sản phẩm", "icon": "sparkles", "status": "highlight" },
+                { "id": "3", "label": "Kết Quả", "sublabel": "Hiệu quả vượt trội", "icon": "zap", "status": "active" }
               ]
             }
             """;
@@ -69,29 +68,29 @@ namespace PostFlow.Services.Explainer
             }
             """;
 
-        public const string FinanceComparison = """
+        public const string AdsComparison = """
             {
               "id": "s3",
               "type": "card-comparison",
-              "visualIcon": "piechart",
-              "title": "So Sánh Hiệu Quả Tài Chính",
-              "subtitle": "Sự khác biệt sau 10 năm",
-              "narration": "Lời thoại đối chiếu giữa giữ tiền mặt và đầu tư kỷ luật",
+              "visualIcon": "layers",
+              "title": "Trước & Sau Khi Sử Dụng",
+              "subtitle": "Khác biệt rõ rệt ngay từ lần đầu",
+              "narration": "Lời thoại so sánh giải pháp cũ tốn kém với sản phẩm nổi bật",
               "durationInFrames": 150,
               "comparisonCards": [
                 {
-                  "name": "Giữ Tiền Mặt",
-                  "badge": "Truyền Thống",
-                  "icon": "wallet",
-                  "pros": ["An toàn ngắn hạn"],
-                  "cons": ["Bị lạm phát bào mòn", "Mất giá theo thời gian"],
+                  "name": "Cách Làm Cũ",
+                  "badge": "Bất Tiện",
+                  "icon": "activity",
+                  "pros": ["Quen thuộc"],
+                  "cons": ["Mất thời gian", "Hiệu quả thấp"],
                   "isWinner": false
                 },
                 {
-                  "name": "Đầu Tư Kỷ Luật",
-                  "badge": "Đột Phá",
-                  "icon": "trending-up",
-                  "pros": ["Hưởng trọn sức mạnh lãi kép", "Bảo vệ tài sản trước lạm phát", "Tự do tài chính sớm"],
+                  "name": "Giải Pháp Mới",
+                  "badge": "Ưu Việt",
+                  "icon": "sparkles",
+                  "pros": ["Nhanh chóng gấp 3 lần", "Tiết kiệm chi phí", "Trải nghiệm mượt mà"],
                   "cons": [],
                   "isWinner": true
                 }
@@ -117,21 +116,68 @@ namespace PostFlow.Services.Explainer
             }
             """;
 
-        public const string FinanceMetric = """
+        public const string AdsMetric = """
             {
               "id": "s4",
               "type": "metric-highlight",
-              "visualIcon": "coins",
-              "title": "Sức Mạnh Của Lãi Kép",
-              "narration": "Lời thoại nhấn mạnh thành quả tăng trưởng tài sản",
+              "visualIcon": "zap",
+              "title": "Giá Trị Nổi Bật",
+              "narration": "Lời thoại nhấn mạnh ưu đãi hoặc lợi ích cốt lõi cho khách hàng",
               "durationInFrames": 120,
               "metric": {
-                "value": "72",
-                "prefix": "Quy tắc ",
+                "value": "3x",
+                "prefix": "",
                 "suffix": "",
-                "label": "Số Năm Nhân Đôi Tài Sản",
-                "description": "Lấy 72 chia cho lãi suất hàng năm sẽ biết chính xác thời gian tài sản của bạn tăng gấp đôi."
+                "label": "Tiết Kiệm Thời Gian",
+                "description": "Giải pháp tối ưu giúp bạn hoàn thành công việc nhẹ nhàng hơn mỗi ngày."
               }
+            }
+            """;
+        public const string TechCodeSnippet = """
+            {
+              "id": "s5",
+              "type": "code-snippet",
+              "visualIcon": "terminal",
+              "title": "Cấu Hình Thực Tế",
+              "narration": "Lời thoại giải thích ý nghĩa dòng lệnh hoặc đoạn cấu hình quan trọng",
+              "durationInFrames": 150,
+              "codeSnippet": {
+                "language": "bash",
+                "highlightLine": 2,
+                "code": "sudo ufw default deny incoming\nsudo ufw allow 22/tcp\nsudo ufw enable"
+              }
+            }
+            """;
+
+        public const string TechBarChart = """
+            {
+              "id": "s6",
+              "type": "bar-chart",
+              "visualIcon": "activity",
+              "title": "So Sánh Hiệu Năng Thực Tế",
+              "narration": "Lời thoại phân tích sự chênh lệch giữa các phương án",
+              "durationInFrames": 150,
+              "barItems": [
+                { "label": "Shared Hosting", "value": 120, "suffix": " req/s" },
+                { "label": "VPS NVMe", "value": 850, "suffix": " req/s" },
+                { "label": "Cloud Cluster", "value": 2400, "suffix": " req/s" }
+              ]
+            }
+            """;
+
+        public const string TechKeyTakeaway = """
+            {
+              "id": "s7",
+              "type": "key-takeaway",
+              "visualIcon": "layers",
+              "title": "Điểm Cốt Lõi Cần Nhớ",
+              "narration": "Lời thoại tóm tắt 3 ý quan trọng nhất của chủ đề và kêu gọi theo dõi",
+              "durationInFrames": 150,
+              "takeaways": [
+                "Hiểu đúng cơ chế phân bổ tài nguyên độc lập",
+                "Tối ưu chi phí và kiểm soát hoàn toàn cấu hình",
+                "Chọn kiến trúc phù hợp quy mô hệ thống"
+              ]
             }
             """;
     }

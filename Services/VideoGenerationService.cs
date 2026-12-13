@@ -25,6 +25,7 @@ public class VideoGenerationService : IVideoGenerationService
     private readonly IStorageService _storageService;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ITtsService _ttsService;
+    private readonly IVideoThumbnailService _thumbnailService;
     private readonly ILogger<VideoGenerationService> _logger;
 
     public VideoGenerationService(
@@ -32,12 +33,14 @@ public class VideoGenerationService : IVideoGenerationService
         IStorageService storageService,
         IHttpClientFactory httpClientFactory,
         ITtsService ttsService,
+        IVideoThumbnailService thumbnailService,
         ILogger<VideoGenerationService> logger)
     {
         _context = context;
         _storageService = storageService;
         _httpClientFactory = httpClientFactory;
         _ttsService = ttsService;
+        _thumbnailService = thumbnailService;
         _logger = logger;
     }
 
@@ -649,6 +652,8 @@ public class VideoGenerationService : IVideoGenerationService
             if (hasBgm && !tags.Contains("bgm")) tags.Add("bgm");
             if (!tags.Contains("dubbed")) tags.Add("dubbed");
 
+            var thumbnailPath = await _thumbnailService.GenerateAndUploadThumbnailAsync(userId, outputMp4);
+
             var dubbedAsset = new VideoAsset
             {
                 UserId = userId,
@@ -656,6 +661,7 @@ public class VideoGenerationService : IVideoGenerationService
                 Description = description,
                 Tags = tags,
                 LocalFilePath = objectKey,
+                ThumbnailPath = thumbnailPath,
                 DurationSeconds = (int)Math.Round(dubbedDuration > 0 ? dubbedDuration : sourceVideo.DurationSeconds),
                 Status = "Ready",
                 ContentDNAId = sourceVideo.ContentDNAId,

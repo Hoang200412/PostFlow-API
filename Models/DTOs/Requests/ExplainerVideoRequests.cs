@@ -8,7 +8,7 @@ namespace PostFlow.Models.DTOs.Requests
         [Required(ErrorMessage = "Chủ đề cần giải thích không được để trống.")]
         public string Topic { get; set; } = string.Empty;
 
-        public string? Category { get; set; } = "tech"; // "tech", "finance", "general"
+        public string? Category { get; set; } = "tech"; // "tech", "story", "ads"
 
         public string? TargetAudience { get; set; } = "Người xem phổ thông / Lập trình viên trẻ";
 
@@ -22,11 +22,11 @@ namespace PostFlow.Models.DTOs.Requests
         [Required(ErrorMessage = "Chủ đề không được để trống.")]
         public string Topic { get; set; } = string.Empty;
 
-        public string? Category { get; set; } = "tech"; // "tech", "finance", "general"
+        public string? Category { get; set; } = "tech"; // "tech", "story", "ads"
 
         public string? Title { get; set; }
 
-        public string? TargetDuration { get; set; } = "30-45 giây";
+        public string? TargetDuration { get; set; }
 
         public string Voice { get; set; } = "diem_trinh";
 
@@ -36,6 +36,10 @@ namespace PostFlow.Models.DTOs.Requests
 
         public string Pitch { get; set; } = "+0Hz";
 
+        public string? StylePackId { get; set; }
+        public string? CharacterBible { get; set; }
+        public List<Models.DTOs.Responses.CharacterProfileDto>? CharacterProfiles { get; set; }
+
         /// <summary>Kết quả nghiên cứu ở bước trước; khi có, storyboard bám theo dữ kiện, hook và dàn ý trong đó.</summary>
         public ExplainerResearchDossierDto? ResearchDossier { get; set; }
 
@@ -43,6 +47,9 @@ namespace PostFlow.Models.DTOs.Requests
         public string? SelectedHook { get; set; }
 
         public List<ExplainerSceneDto>? CustomScenes { get; set; }
+
+        /// <summary>Bản nháp đã duyệt từ FE; nếu có, bước render sẽ dùng trực tiếp mà không sinh lại kịch bản/ảnh/TTS.</summary>
+        public PostFlow.Services.Interfaces.RemotionRenderProps? DraftProps { get; set; }
     }
 
     public class ExplainerResearchDossierDto
@@ -74,12 +81,21 @@ namespace PostFlow.Models.DTOs.Requests
         public string? VisualIcon { get; set; }
         public string? VisualTheme { get; set; }
         public string? ImageUrl { get; set; }
+        public string? BgPrompt { get; set; }
+        public string? BgStatus { get; set; } // "pending" | "generating" | "done" | "error"
+        public List<string>? CharactersInScene { get; set; }
+        public List<string>? EntityPrompts { get; set; }
+        public List<SceneEntityDto>? Entities { get; set; }
         public string? Icon { get; set; }
         public List<string>? Tags { get; set; }
         public List<FlowchartNodeDto>? FlowchartNodes { get; set; }
         public List<CardComparisonItemDto>? ComparisonCards { get; set; }
         public MetricItemDto? Metric { get; set; }
         public CodeSnippetDto? CodeSnippet { get; set; }
+        public List<string>? Takeaways { get; set; }
+        public List<TimelineItemDto>? TimelineItems { get; set; }
+        public List<BarChartItemDto>? BarItems { get; set; }
+        public QuoteItemDto? Quote { get; set; }
     }
 
     public class FlowchartNodeDto
@@ -114,6 +130,50 @@ namespace PostFlow.Models.DTOs.Requests
     {
         public string Language { get; set; } = "dockerfile";
         public string Code { get; set; } = string.Empty;
+        public int? HighlightLine { get; set; }
+    }
+
+    public class TimelineItemDto
+    {
+        public string Label { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public string? Date { get; set; }
+    }
+
+    public class BarChartItemDto
+    {
+        public string Label { get; set; } = string.Empty;
+        public double Value { get; set; }
+        public string? Suffix { get; set; }
+    }
+
+    public class QuoteItemDto
+    {
+        public string Quote { get; set; } = string.Empty;
+        public string? Author { get; set; }
+        public string? Role { get; set; }
+    }
+
+    public class SceneEntityDto
+    {
+        public string Url { get; set; } = string.Empty;
+        public string? Prompt { get; set; }
+        public string? Status { get; set; } // "pending" | "generating" | "done" | "error"
+        public string? Position { get; set; } = "right";
+        public string? Animation { get; set; } = "pop";
+        public double? Scale { get; set; } = 1.0;
+    }
+
+    public class ExplainerRegenerateImageRequest
+    {
+        [Required]
+        public string Prompt { get; set; } = string.Empty;
+        public string Kind { get; set; } = "bg"; // "bg" | "entity"
+        public string AspectRatio { get; set; } = "16:9";
+        public string? StylePackId { get; set; }
+        public string? CharacterBible { get; set; }
+        public List<Models.DTOs.Responses.CharacterProfileDto>? CharacterProfiles { get; set; }
+        public long? Seed { get; set; }
     }
 }
 

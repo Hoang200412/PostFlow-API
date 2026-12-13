@@ -41,7 +41,7 @@ export const HeroScene: React.FC<{ scene: ExplainerScene; isPortrait?: boolean }
   const leftTagFloat = interpolate(Math.sin(frame / 20), [-1, 1], [-6, 6]);
   const rightTagFloat = interpolate(Math.cos(frame / 22), [-1, 1], [-6, 6]);
 
-  const categoryIcon = scene.category === "finance" ? "dollar" : "boxes";
+  const categoryIcon = scene.category === "ads" ? "target" : scene.category === "story" ? "sparkles" : "boxes";
   const iconName = scene.visualIcon || scene.icon || categoryIcon;
   const primaryCol = theme.palette.primary;
   const accentCol = theme.palette.accent;
@@ -52,6 +52,79 @@ export const HeroScene: React.FC<{ scene: ExplainerScene; isPortrait?: boolean }
   const rightTag = tags[1];
 
   const badgeText = scene.tags && scene.tags.length > 0 ? scene.tags[0] : "";
+
+  // Với chủ đề Kể chuyện có ảnh minh họa toàn cảnh, không vẽ icon/thẻ che giữa nhân vật
+  if (scene.category === "story" && scene.imageUrl) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          height: "100%",
+          textAlign: "center",
+          padding: isPortrait ? "0 36px 26%" : "0 80px 15%",
+          fontFamily: theme.fonts.body,
+          position: "relative",
+        }}
+      >
+        {badgeText && (
+          <div
+            style={{
+              transform: `scale(${Math.max(0, badgeScale)})`,
+              opacity: Math.max(0, badgeScale),
+              backgroundColor: "rgba(15, 23, 42, 0.55)",
+              backdropFilter: "blur(6px)",
+              border: `1px solid ${primaryCol}88`,
+              padding: "5px 16px",
+              borderRadius: 999,
+              color: "#ffffff",
+              fontSize: isPortrait ? 14 : 13,
+              fontWeight: 700,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              marginBottom: 12,
+            }}
+          >
+            {badgeText}
+          </div>
+        )}
+        <h1
+          style={{
+            fontSize: isPortrait ? 38 : 44,
+            fontWeight: 800,
+            lineHeight: 1.2,
+            color: "#ffffff",
+            fontFamily: theme.fonts.heading,
+            maxWidth: isPortrait ? 780 : 1080,
+            margin: 0,
+            opacity: Math.max(0, titleProgress),
+            transform: `translateY(${interpolate(Math.max(0, titleProgress), [0, 1], [20, 0])}px)`,
+            textShadow: "0 4px 20px rgba(0, 0, 0, 0.85)",
+          }}
+        >
+          {scene.title}
+        </h1>
+        {scene.subtitle && (
+          <p
+            style={{
+              fontSize: isPortrait ? 20 : 19,
+              fontWeight: 500,
+              lineHeight: 1.45,
+              color: "rgba(255, 255, 255, 0.9)",
+              maxWidth: isPortrait ? 720 : 880,
+              marginTop: 8,
+              opacity: Math.max(0, subtitleProgress),
+              textShadow: "0 2px 12px rgba(0, 0, 0, 0.85)",
+            }}
+          >
+            {scene.subtitle}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

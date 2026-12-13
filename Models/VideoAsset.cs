@@ -19,6 +19,7 @@ namespace PostFlow.Models
         /// Đường dẫn lưu file video thô vật lý trên máy chủ.
         /// </summary>
         public string LocalFilePath { get; set; } = string.Empty;
+        public string? ThumbnailPath { get; set; }
         public int DurationSeconds { get; set; }
         public string Status { get; set; } = "Ready"; // "Pending", "Rendering", "Ready", "Failed", "Uploading"
         public string? ContentDNAId { get; set; }

@@ -19,7 +19,7 @@ const baseSchema = z.object({
   title: z.string(),
   subtitle: z.string().nullish(),
   durationInFrames: z.number().int().positive(),
-  category: z.enum(["tech", "finance", "general"]).nullish(),
+  category: z.enum(["tech", "story", "ads"]).nullish(),
   imageUrl: z.string().nullish(),
   videoUrl: z.string().nullish(),
   iconSvg: z.string().nullish(),

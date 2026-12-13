@@ -51,31 +51,34 @@ namespace PostFlow.Services.Explainer
             {
                 issues.Add($"Chỉ có {scenes.Count} cảnh, cần ít nhất {ExplainerPromptBuilder.MinScenes} cảnh.");
             }
-
-            var plan = ExplainerPromptBuilder.PlanScenes(request);
-            if (scenes.Count > 0 && scenes.Count != plan.Count)
+            if (scenes.Count > ExplainerPromptBuilder.MaxScenes)
             {
-                issues.Add($"Cần đúng {plan.Count} cảnh theo kế hoạch, hiện có {scenes.Count}.");
+                issues.Add($"Có {scenes.Count} cảnh, tối đa {ExplainerPromptBuilder.MaxScenes} cảnh.");
             }
 
-            var allowsCode = string.Equals(request.Category, ExplainerCategories.Tech, StringComparison.OrdinalIgnoreCase)
-                             || string.IsNullOrWhiteSpace(request.Category);
+            var resolvedCategory = ExplainerCategories.Normalize(request.Category);
+            var isStory = ExplainerPromptBuilder.IsStoryTopic(request.Topic, resolvedCategory);
+            var requiresVisualPrompts = isStory || ExplainerCategories.IsAds(resolvedCategory);
+            var allowsCode = !isStory && ExplainerCategories.IsTech(resolvedCategory);
 
             for (var i = 0; i < scenes.Count; i++)
             {
-                ValidateScene(scenes[i], i + 1, i < plan.Count ? plan[i] : null, allowsCode, issues);
+                ValidateScene(scenes[i], i + 1, null, allowsCode, requiresVisualPrompts, issues);
             }
 
             ValidateDiacritics(scenes.Select(scene => scene.Narration), issues);
             ValidateWordBudget(scenes, request, issues);
-            ValidateFactGrounding(scenes, request.ResearchDossier, issues);
+            if (!ExplainerPromptBuilder.IsStoryTopic(request.Topic, request.Category))
+            {
+                ValidateFactGrounding(scenes, request.ResearchDossier, issues);
+            }
             ValidateHook(scenes, request.SelectedHook, issues);
 
             return issues;
         }
 
         private static void ValidateScene(
-            ExplainerSceneDto scene, int number, ScenePlan? planned, bool allowsCode, List<string> issues)
+            ExplainerSceneDto scene, int number, ScenePlan? planned, bool allowsCode, bool requiresVisualPrompts, List<string> issues)
         {
             var label = $"Cảnh {number}";
             var type = ExplainerSceneNormalizer.NormalizeSceneType(scene.Type);
@@ -84,6 +87,8 @@ namespace PostFlow.Services.Explainer
                 issues.Add($"{label}: narration đang trống.");
             if (string.IsNullOrWhiteSpace(scene.Title))
                 issues.Add($"{label}: thiếu title.");
+            if (requiresVisualPrompts && string.IsNullOrWhiteSpace(scene.BgPrompt))
+                issues.Add($"{label}: BẮT BUỘC phải có bgPrompt tiếng Anh mô tả bối cảnh (không được để trống hoặc null với chủ đề story/ads).");
 
             if (planned != null && !string.Equals(type, planned.Type, StringComparison.OrdinalIgnoreCase))
                 issues.Add($"{label}: type phải là \"{planned.Type}\" theo kế hoạch, hiện là \"{scene.Type}\".");
@@ -112,6 +117,22 @@ namespace PostFlow.Services.Explainer
                 case ExplainerSceneTypes.CodeSnippet when string.IsNullOrWhiteSpace(scene.CodeSnippet?.Code):
                     issues.Add($"{label}: code-snippet thiếu codeSnippet.code.");
                     break;
+
+                case ExplainerSceneTypes.BarChart when (scene.BarItems?.Count ?? 0) < 2:
+                    issues.Add($"{label}: bar-chart cần ít nhất 2 cột trong barItems.");
+                    break;
+
+                case ExplainerSceneTypes.Timeline when (scene.TimelineItems?.Count ?? 0) < 2:
+                    issues.Add($"{label}: timeline cần ít nhất 2 mốc trong timelineItems.");
+                    break;
+
+                case ExplainerSceneTypes.KeyTakeaway when (scene.Takeaways?.Count ?? 0) < 2:
+                    issues.Add($"{label}: key-takeaway cần ít nhất 2 ý trong takeaways.");
+                    break;
+
+                case ExplainerSceneTypes.Quote when string.IsNullOrWhiteSpace(scene.Quote?.Quote):
+                    issues.Add($"{label}: quote thiếu quote.quote.");
+                    break;
             }
         }
 
@@ -135,9 +156,19 @@ namespace PostFlow.Services.Explainer
         {
             if (scenes.Count == 0) return;
 
+            var words = scenes.Sum(scene => NarrationHelper.CountWords(NarrationHelper.Clean(scene.Narration)));
+            if (string.IsNullOrWhiteSpace(request.TargetDuration))
+            {
+                // Khi người dùng không ép thời lượng, chỉ kiểm tra tối thiểu có đủ lời thoại tự nhiên.
+                if (words < scenes.Count * 6)
+                {
+                    issues.Add($"Lời thoại quá ngắn ({words} từ cho {scenes.Count} cảnh), hãy viết tự nhiên và đầy đủ hơn.");
+                }
+                return;
+            }
+
             var range = NarrationHelper.ParseTarget(request.TargetDuration);
             var (min, max) = NarrationHelper.WordBudget(range);
-            var words = scenes.Sum(scene => NarrationHelper.CountWords(NarrationHelper.Clean(scene.Narration)));
 
             if (words < min)
                 issues.Add($"Tổng lời thoại chỉ {words} từ, cần khoảng {NarrationHelper.TargetWords(range)} từ (tối thiểu {min}) cho thời lượng {request.TargetDuration}.");

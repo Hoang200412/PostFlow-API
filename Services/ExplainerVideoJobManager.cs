@@ -24,6 +24,8 @@ namespace PostFlow.Services
                 {
                     "Research" => "Đã tiếp nhận yêu cầu nghiên cứu chủ đề",
                     "Storyboard" => "Đã tiếp nhận yêu cầu tạo kịch bản phân cảnh",
+                    "Draft" => "Đã tiếp nhận yêu cầu sinh ảnh minh họa",
+                    "PreparePreview" => "Đã tiếp nhận yêu cầu ghép giọng đọc & Remotion Preview",
                     _ => "Đã tiếp nhận yêu cầu kết xuất video"
                 },
                 CreatedAt = DateTime.UtcNow
@@ -71,6 +73,34 @@ namespace PostFlow.Services
                 job.CurrentStep = "Hoàn tất sinh kịch bản phân cảnh";
                 job.StoryboardData = data;
                 job.CompletedAt = DateTime.UtcNow;
+            }
+        }
+
+        public void CompleteDraft(string jobId, PostFlow.Services.Interfaces.RemotionRenderProps draftProps)
+        {
+            if (_jobs.TryGetValue(jobId, out var job))
+            {
+                job.Status = "Completed";
+                job.ProgressPercent = 100;
+                job.CurrentStep = "Hoàn tất bản nháp preview";
+                job.DraftProps = draftProps;
+                job.CompletedAt = DateTime.UtcNow;
+            }
+        }
+
+        public void UpdateDraftProgress(
+            string jobId,
+            string status,
+            int percent,
+            string currentStep,
+            PostFlow.Services.Interfaces.RemotionRenderProps draftProps)
+        {
+            if (_jobs.TryGetValue(jobId, out var job))
+            {
+                job.Status = status;
+                job.ProgressPercent = percent;
+                job.CurrentStep = currentStep;
+                job.DraftProps = draftProps;
             }
         }
 

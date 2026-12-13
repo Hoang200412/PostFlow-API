@@ -20,6 +20,13 @@ import { SceneMedia } from "./components/SceneMedia";
 import { getSafeScene } from "./sceneRegistry";
 
 const TRANSITION_FRAMES = 12;
+
+export function resolveMediaSrc(src: string): string {
+  if (/^(https?:|data:|blob:)/i.test(src)) {
+    return src;
+  }
+  return staticFile(src);
+}
 const KNOWN_SCENE_TYPES: SceneType[] = [
   "hero", "flowchart", "card-comparison", "metric-highlight", "code-snippet",
   "key-takeaway", "timeline", "bar-chart", "quote",
@@ -51,7 +58,14 @@ function normalizeSceneType(rawType?: string): SceneType {
 }
 
 /** Rotate through a few presentations so consecutive cuts don't feel repetitive. */
-function getTransitionPresentation(index: number, preferred: "fade" | "slide" | "wipe"): TransitionPresentation<Record<string, unknown>> {
+function getTransitionPresentation(index: number, preferred: "fade" | "slide" | "wipe", isStory = false): TransitionPresentation<Record<string, unknown>> {
+  if (isStory) {
+    const storyVariants: Array<() => TransitionPresentation<Record<string, unknown>>> = [
+      () => fade() as TransitionPresentation<Record<string, unknown>>,
+      () => slide({ direction: index % 2 === 0 ? "from-right" : "from-left" }) as TransitionPresentation<Record<string, unknown>>,
+    ];
+    return storyVariants[index % 3 === 0 ? 1 : 0]();
+  }
   const variants: Array<() => TransitionPresentation<Record<string, unknown>>> = [
     () => (preferred === "fade" ? fade() : preferred === "slide" ? slide({ direction: "from-right" }) : wipe({ direction: "from-left" })) as TransitionPresentation<Record<string, unknown>>,
     () => fade() as TransitionPresentation<Record<string, unknown>>,
@@ -88,6 +102,8 @@ export const ExplainerVideo: React.FC<ExplainerVideoProps> = ({
 }) => {
   const isPortrait = aspectRatio === "9:16";
   const resolvedStyle = stylePack ?? (stylePackId ? STYLE_PACKS[stylePackId] : undefined) ?? DEFAULT_STYLE_PACK;
+  const isStoryVideo = scenes.some((s) => s.category === "story");
+  const transitionFrames = isStoryVideo ? 16 : TRANSITION_FRAMES;
   const sceneTimeline = scenes.reduce<{ offset: number; items: Array<{ scene: ExplainerScene; from: number; duration: number }> }>(
     (timeline, scene) => {
       const duration = scene.durationInFrames ?? 150;
@@ -103,8 +119,8 @@ export const ExplainerVideo: React.FC<ExplainerVideoProps> = ({
         children.push(
           <TransitionSeries.Transition
             key={`transition-${scene.id}`}
-            timing={linearTiming({ durationInFrames: TRANSITION_FRAMES })}
-            presentation={getTransitionPresentation(index, resolvedStyle.transition)}
+            timing={linearTiming({ durationInFrames: transitionFrames })}
+            presentation={getTransitionPresentation(index, resolvedStyle.transition, isStoryVideo)}
           />
         );
       }
@@ -116,15 +132,15 @@ export const ExplainerVideo: React.FC<ExplainerVideoProps> = ({
       // min/max clamp would otherwise shift every following scene away from the audio.
       const safeScene = { ...safeResult.scene, durationInFrames: duration };
       const splitMedia = safeScene.layout === "split-image";
-      // Each transition overlaps the next scene by TRANSITION_FRAMES, so extend every
+      // Each transition overlaps the next scene by transitionFrames, so extend every
       // scene but the last by that amount: scene N then starts exactly at sum(durations).
       const isLast = index === sceneTimeline.length - 1;
-      const sequenceDuration = duration + (isLast ? 0 : TRANSITION_FRAMES);
+      const sequenceDuration = duration + (isLast ? 0 : transitionFrames);
 
       children.push(
         <TransitionSeries.Sequence key={safeScene.id} durationInFrames={sequenceDuration}>
           <AbsoluteFill>
-            <SceneMedia scene={safeScene} isPortrait={isPortrait} durationInFrames={sequenceDuration} />
+            <SceneMedia scene={safeScene} isPortrait={isPortrait} durationInFrames={sequenceDuration} sceneIndex={index} />
             <div
               style={{
                 position: "absolute",
@@ -171,7 +187,7 @@ export const ExplainerVideo: React.FC<ExplainerVideoProps> = ({
       />
 
       {/* 3. Audio Narration Track */}
-      {audioPath && <Audio src={staticFile(audioPath)} />}
+      {audioPath && <Audio src={resolveMediaSrc(audioPath)} />}
 
       {/* 4. Sequenced Scene Timeline */}
       <TransitionSeries>{timelineChildren}</TransitionSeries>

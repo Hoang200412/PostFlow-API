@@ -45,26 +45,34 @@ namespace PostFlow.Services.Explainer
         private async Task<double> ProbeDurationSecondsAsync(string audioPath, CancellationToken cancellationToken)
         {
             var ffprobe = GetFfprobeExecutable();
-            var result = await ExternalProcessRunner.RunAsync(
-                ffprobe,
-                new[]
-                {
-                    "-v", "error",
-                    "-show_entries", "format=duration",
-                    "-of", "default=noprint_wrappers=1:nokey=1",
-                    audioPath
-                },
-                cancellationToken: cancellationToken);
-
-            if (!result.Succeeded ||
-                !double.TryParse(result.StandardOutput.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) ||
-                seconds <= 0)
+            try
             {
+                var result = await ExternalProcessRunner.RunAsync(
+                    ffprobe,
+                    new[]
+                    {
+                        "-v", "error",
+                        "-show_entries", "format=duration",
+                        "-of", "default=noprint_wrappers=1:nokey=1",
+                        audioPath
+                    },
+                    cancellationToken: cancellationToken);
+
+                if (result.Succeeded &&
+                    double.TryParse(result.StandardOutput.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) &&
+                    seconds > 0)
+                {
+                    return seconds;
+                }
+
                 _logger.LogWarning("ffprobe không đọc được thời lượng audio ({Stderr}); dùng ước lượng theo số từ.", result.StandardError);
                 return 0;
             }
-
-            return seconds;
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Không chạy được ffprobe ({Ffprobe}); dùng ước lượng theo số từ.", ffprobe);
+                return 0;
+            }
         }
 
         /// <summary>
@@ -111,11 +119,18 @@ namespace PostFlow.Services.Explainer
 
         private static string GetFfprobeExecutable()
         {
-            var localFfprobe = Path.Combine(AppContext.BaseDirectory, "tools", "ffprobe.exe");
-            if (File.Exists(localFfprobe)) return localFfprobe;
+            var candidates = new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, "Tools", "ffmpeg", "ffprobe.exe"),
+                Path.Combine(AppContext.BaseDirectory, "tools", "ffprobe.exe"),
+                Path.Combine(Directory.GetCurrentDirectory(), "Tools", "ffmpeg", "ffprobe.exe"),
+                Path.Combine(Directory.GetCurrentDirectory(), "tools", "ffprobe.exe"),
+            };
 
-            var toolsFfprobe = Path.Combine(Directory.GetCurrentDirectory(), "tools", "ffprobe.exe");
-            if (File.Exists(toolsFfprobe)) return toolsFfprobe;
+            foreach (var candidate in candidates)
+            {
+                if (File.Exists(candidate)) return candidate;
+            }
 
             return "ffprobe";
         }

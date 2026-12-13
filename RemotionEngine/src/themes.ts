@@ -24,20 +24,24 @@ export interface StylePack {
     heading: string;
     body: string;
   };
-  background: "aurora" | "dotgrid" | "paper" | "mesh" | "none";
+  background: "aurora" | "dotgrid" | "paper" | "mesh" | "cybergrid" | "circuit" | "none";
   cardStyle: CardStyle;
   motion: MotionStyle;
   transition: "fade" | "slide" | "wipe";
+  styleAnchor: string;
+  bgmMood: string;
 }
 
 export const STYLE_PACKS: Record<string, StylePack> = {
   neon: {
     palette: { bg: "#07090e", surface: "#111827", primary: "#38bdf8", accent: "#a78bfa", text: "#f8fafc", muted: "#94a3b8" },
     fonts: { heading: spaceGrotesk, body: beVietnamPro },
-    background: "mesh",
+    background: "cybergrid",
     cardStyle: "glass",
     motion: "springy",
     transition: "slide",
+    styleAnchor: "isometric 3d dark cyber tech illustration, glowing cyan and violet rim light, clean minimal background",
+    bgmMood: "electronic-upbeat",
   },
   paper: {
     palette: { bg: "#f7f3e8", surface: "#fffdf7", primary: "#1f2937", accent: "#b45309", text: "#1f2937", muted: "#64748b" },
@@ -46,6 +50,8 @@ export const STYLE_PACKS: Record<string, StylePack> = {
     cardStyle: "flat",
     motion: "smooth",
     transition: "fade",
+    styleAnchor: "warm editorial watercolor and ink illustration, textured cream paper, soft natural lighting",
+    bgmMood: "acoustic-calm",
   },
   finance: {
     palette: { bg: "#090a0c", surface: "#17140d", primary: "#eab308", accent: "#10b981", text: "#fff7ed", muted: "#a3a3a3" },
@@ -54,6 +60,8 @@ export const STYLE_PACKS: Record<string, StylePack> = {
     cardStyle: "neo",
     motion: "snappy",
     transition: "wipe",
+    styleAnchor: "sleek dark luxury 3d render, gold and emerald accents, dramatic studio lighting, sharp focus",
+    bgmMood: "corporate-modern",
   },
   education: {
     palette: { bg: "#fff7fb", surface: "#ffffff", primary: "#ec4899", accent: "#8b5cf6", text: "#3b2b4f", muted: "#7c6a93" },
@@ -62,6 +70,8 @@ export const STYLE_PACKS: Record<string, StylePack> = {
     cardStyle: "outline",
     motion: "springy",
     transition: "fade",
+    styleAnchor: "bright flat vector educational illustration, friendly rounded shapes, pastel magenta and violet palette",
+    bgmMood: "lofi-study",
   },
   newsroom: {
     palette: { bg: "#050505", surface: "#111111", primary: "#ef4444", accent: "#facc15", text: "#ffffff", muted: "#b3b3b3" },
@@ -70,6 +80,8 @@ export const STYLE_PACKS: Record<string, StylePack> = {
     cardStyle: "outline",
     motion: "snappy",
     transition: "wipe",
+    styleAnchor: "high contrast editorial photography, bold documentary lighting, crisp shadows, modern newsroom feel",
+    bgmMood: "cinematic-tension",
   },
   lifestyle: {
     palette: { bg: "#fff5ed", surface: "#fffaf6", primary: "#f97316", accent: "#db2777", text: "#4a2718", muted: "#8b6f62" },
@@ -78,6 +90,8 @@ export const STYLE_PACKS: Record<string, StylePack> = {
     cardStyle: "glass",
     motion: "smooth",
     transition: "slide",
+    styleAnchor: "cozy lifestyle illustration, warm sunset golden hour tones, soft depth of field, inviting atmosphere",
+    bgmMood: "warm-lofi",
   },
 };
 

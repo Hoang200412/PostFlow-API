@@ -148,7 +148,7 @@ namespace PostFlow.Controllers
             var userId = GetCurrentUserId();
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
-            var video = await _videoAssetService.UploadVideoAsync(userId, request.File, request.Title, request.Description, request.GetTagList(), request.DurationSeconds);
+            var video = await _videoAssetService.UploadVideoAsync(userId, request.File, request.Title, request.Description, request.GetTagList(), request.DurationSeconds, request.Thumbnail);
             return Ok(video);
         }
 

@@ -14,6 +14,8 @@ namespace PostFlow.Services
     {
         private const string ResearchJobType = "Research";
         private const string StoryboardJobType = "Storyboard";
+        private const string DraftJobType = "Draft";
+        private const string PreparePreviewJobType = "PreparePreview";
         private const string RenderJobType = "Render";
 
         private const string ResearchTopicRequiredMessage = "Chủ đề nghiên cứu không được để trống.";
@@ -107,12 +109,54 @@ namespace PostFlow.Services
                 }
                 result.Topic = request.Topic;
                 result.AspectRatio = request.AspectRatio;
+
+                ApplyCharacterProfilesToScenes(result.Scenes, result.CharacterProfiles, result.CharacterBible);
+
                 return result;
             }
             catch (Exception ex) when (ex is not BadRequestException)
             {
                 _logger.LogError(ex, "Lỗi sinh kịch bản phân cảnh cho: {Topic}", request.Topic);
                 throw new BadRequestException($"Lỗi sinh kịch bản phân cảnh: {ex.Message}");
+            }
+        }
+
+        internal static void ApplyCharacterProfilesToScenes(
+            IReadOnlyList<ExplainerSceneDto> scenes,
+            IReadOnlyList<CharacterProfileDto>? profiles,
+            string? fallbackBible = null)
+        {
+            var profileMap = (profiles ?? Enumerable.Empty<CharacterProfileDto>())
+                .Where(p => !string.IsNullOrWhiteSpace(p.Id) && !string.IsNullOrWhiteSpace(p.Appearance))
+                .GroupBy(p => p.Id.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Appearance.Trim(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var s in scenes)
+            {
+                if (string.IsNullOrWhiteSpace(s.BgPrompt) ||
+                    s.BgPrompt.Contains("Consistent character design:", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (profileMap.Count > 0)
+                {
+                    var matched = (s.CharactersInScene ?? Enumerable.Empty<string>())
+                        .Select(id => id?.Trim())
+                        .Where(id => !string.IsNullOrEmpty(id) && profileMap.ContainsKey(id!))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Select(id => profileMap[id!])
+                        .ToList();
+
+                    if (matched.Count > 0)
+                    {
+                        s.BgPrompt = $"Consistent character design: {string.Join("; ", matched)}. Scene: {s.BgPrompt.Trim()}";
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(fallbackBible))
+                {
+                    s.BgPrompt = $"Consistent character design: {fallbackBible.Trim()}. Scene: {s.BgPrompt.Trim()}";
+                }
             }
         }
 
@@ -128,6 +172,20 @@ namespace PostFlow.Services
             RequireTopic(request.Topic, VideoTopicRequiredMessage);
             return EnqueueJob(userId, request, StoryboardJobType,
                 (jobId, requestJson) => job => job.GenerateStoryboardJobAsync(jobId, userId, requestJson));
+        }
+
+        public string CreateDraftJob(string userId, ExplainerRenderRequest request)
+        {
+            RequireTopic(request.Topic, VideoTopicRequiredMessage);
+            return EnqueueJob(userId, request, DraftJobType,
+                (jobId, requestJson) => job => job.GenerateDraftJobAsync(jobId, userId, requestJson));
+        }
+
+        public string CreatePreparePreviewJob(string userId, ExplainerRenderRequest request)
+        {
+            RequireTopic(request.Topic, VideoTopicRequiredMessage);
+            return EnqueueJob(userId, request, PreparePreviewJobType,
+                (jobId, requestJson) => job => job.PreparePreviewJobAsync(jobId, userId, requestJson));
         }
 
         public string CreateRenderJob(string userId, ExplainerRenderRequest request)
@@ -260,7 +318,7 @@ namespace PostFlow.Services
         /// <summary>Chuẩn hóa loại scene, gán lĩnh vực và icon trực quan cho từng phân cảnh AI sinh ra.</summary>
         private static void EnrichScenes(IEnumerable<ExplainerSceneDto> scenes, string? requestedCategory)
         {
-            var category = requestedCategory ?? ExplainerCategories.Tech;
+            var category = ExplainerCategories.Normalize(requestedCategory);
             foreach (var scene in scenes)
             {
                 scene.Category = category;

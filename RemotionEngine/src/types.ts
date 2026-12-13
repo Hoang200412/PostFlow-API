@@ -73,10 +73,18 @@ export interface MetricItem {
   description?: string;
 }
 
+export interface SceneEntity {
+  url: string;
+  prompt?: string;
+  position?: "left" | "right" | "center";
+  animation?: "pop" | "float" | "slide-in";
+  scale?: number;
+}
+
 export interface ExplainerScene {
   id: string;
   type: SceneType;
-  category?: "tech" | "finance" | "general";
+  category?: "tech" | "story" | "ads";
   title: string;
   subtitle?: string;
   narration?: string;
@@ -87,6 +95,9 @@ export interface ExplainerScene {
   visualTheme?: string;
   imageUrl?: string;
   videoUrl?: string;
+  bgPrompt?: string;
+  entityPrompts?: string[];
+  entities?: SceneEntity[];
   icon?: string;
   iconSvg?: string;
   iconifyName?: string;
@@ -111,13 +122,16 @@ export interface ExplainerScene {
 
 export interface ExplainerVideoProps {
   topic: string;
-  category?: "tech" | "finance" | "general";
+  category?: "tech" | "story" | "ads";
   aspectRatio: "16:9" | "9:16";
   durationInFrames?: number;
   audioPath?: string;
-  backgroundStyle?: "aurora" | "dotgrid" | "paper" | "mesh" | "none";
+  backgroundStyle?: "aurora" | "dotgrid" | "paper" | "mesh" | "cybergrid" | "circuit" | "none";
   stylePack?: import("./themes").StylePack;
   stylePackId?: string;
+  styleAnchor?: string;
+  voiceId?: string;
+  bgmMood?: string;
   subtitles: SubtitleWord[];
   chapters: Chapter[];
   scenes: ExplainerScene[];

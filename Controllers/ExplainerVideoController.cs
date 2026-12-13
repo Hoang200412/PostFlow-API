@@ -14,10 +14,14 @@ namespace PostFlow.Controllers
     public class ExplainerVideoController : ControllerBase
     {
         private readonly IExplainerVideoService _explainerService;
+        private readonly IImageGenerationService _imageGenerationService;
 
-        public ExplainerVideoController(IExplainerVideoService explainerService)
+        public ExplainerVideoController(
+            IExplainerVideoService explainerService,
+            IImageGenerationService imageGenerationService)
         {
             _explainerService = explainerService;
+            _imageGenerationService = imageGenerationService;
         }
 
         /// <summary>
@@ -42,6 +46,51 @@ namespace PostFlow.Controllers
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous";
             var jobId = _explainerService.CreateStoryboardJob(userId, request);
             return Accepted(new { jobId, status = "Pending", message = "Đã tiếp nhận yêu cầu sinh kịch bản phân cảnh." });
+        }
+
+        /// <summary>
+        /// Bước 2b: Sinh ảnh minh họa các cảnh (chưa gọi TTS/Remotion) để người dùng duyệt trước
+        /// </summary>
+        [HttpPost("draft")]
+        public IActionResult CreateDraft([FromBody] ExplainerRenderRequest request)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous";
+            var jobId = _explainerService.CreateDraftJob(userId, request);
+            return Accepted(new { jobId, status = "Pending", message = "Đã tiếp nhận yêu cầu sinh ảnh minh họa." });
+        }
+
+        /// <summary>
+        /// Bước 2c: Sau khi duyệt ảnh xong, gọi TTS & đồng bộ timeline để bật Remotion Preview
+        /// </summary>
+        [HttpPost("prepare-preview")]
+        public IActionResult PreparePreview([FromBody] ExplainerRenderRequest request)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous";
+            var jobId = _explainerService.CreatePreparePreviewJob(userId, request);
+            return Accepted(new { jobId, status = "Pending", message = "Đã tiếp nhận yêu cầu tạo giọng đọc & Remotion Preview." });
+        }
+
+        /// <summary>
+        /// Tạo lại 1 ảnh (Background hoặc Entity tách nền) cho một cảnh cụ thể trước khi render MP4
+        /// </summary>
+        [HttpPost("scenes/{sceneId}/regenerate-image")]
+        public async Task<IActionResult> RegenerateSceneImage(
+            string sceneId,
+            [FromBody] ExplainerRegenerateImageRequest request,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous";
+            var isEntity = string.Equals(request.Kind, "entity", StringComparison.OrdinalIgnoreCase);
+            var styleAnchor = PostFlow.Services.ExplainerVideoBackgroundJobs.ResolveStyleAnchor(request.StylePackId);
+            var url = await _imageGenerationService.GenerateSceneImageAsync(
+                userId,
+                request.Prompt,
+                request.AspectRatio,
+                isEntity,
+                styleAnchor,
+                request.Seed,
+                cancellationToken);
+            return Ok(new { sceneId, kind = request.Kind, url });
         }
 
         /// <summary>

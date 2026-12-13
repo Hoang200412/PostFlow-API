@@ -23,9 +23,16 @@ export const CodeSnippetScene: React.FC<{ scene: ExplainerScene; isPortrait?: bo
     config: { damping: 14, stiffness: 90 },
   });
 
-  const lines = codeData.code.split("\n");
-  const typedCharacterCount = Math.max(0, Math.floor(frame * 1.15));
-  const typedCode = lines.join("\n").slice(0, typedCharacterCount);
+  const fullCode = codeData.code;
+  const lines = fullCode.split("\n");
+  const typingEndFrame = Math.max(30, Math.floor((scene.durationInFrames || 150) * 0.65));
+  const typedCharacterCount = Math.floor(
+    interpolate(frame, [6, typingEndFrame], [0, fullCode.length], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    })
+  );
+  const typedCode = fullCode.slice(0, typedCharacterCount);
   const typedLines = typedCode.split("\n");
 
   // Cursor blink
@@ -109,7 +116,9 @@ export const CodeSnippetScene: React.FC<{ scene: ExplainerScene; isPortrait?: bo
               primaryColor="#38bdf8"
               showOrbitalRings={false}
             />
-            <span style={{ fontSize: 12, color: "#64748b", fontFamily: "monospace" }}>bash</span>
+            <span style={{ fontSize: 12, color: "#64748b", fontFamily: "monospace" }}>
+              {codeData.language || "code"}
+            </span>
           </div>
         </div>
 
@@ -131,8 +140,9 @@ export const CodeSnippetScene: React.FC<{ scene: ExplainerScene; isPortrait?: bo
               config: { damping: 12, stiffness: 120 },
             });
 
-            const isComment = line.trim().startsWith("#") || line.trim().startsWith("//");
-            const isCommand = line.trim().startsWith("docker") || line.trim().startsWith("npm") || line.trim().startsWith("git");
+            const trimmed = line.trim();
+            const isComment = trimmed.startsWith("#") || trimmed.startsWith("//");
+            const isKeyword = /^(const|let|var|function|async|await|return|import|export|from|FROM|RUN|COPY|CMD|SELECT|WHERE|public|class|def|docker|npm|git)\b/.test(trimmed);
             const isHighlightLine = codeData.highlightLine === idx + 1;
 
             return (
@@ -147,24 +157,27 @@ export const CodeSnippetScene: React.FC<{ scene: ExplainerScene; isPortrait?: bo
                     [0, 1],
                     [-10, 0]
                   )}px)`,
-                  backgroundColor: isHighlightLine ? `${theme.palette.primary}22` : "transparent",
+                  backgroundColor: isHighlightLine ? `${theme.palette.primary}26` : "transparent",
+                  borderLeft: isHighlightLine ? `3px solid ${theme.palette.primary}` : "3px solid transparent",
                   margin: "0 -34px",
-                  padding: "0 34px",
+                  padding: "0 31px",
                 }}
               >
-                <span style={{ color: "#484f58", userSelect: "none", width: 22, textAlign: "right" }}>
+                <span style={{ color: isHighlightLine ? theme.palette.primary : "#484f58", userSelect: "none", width: 22, textAlign: "right", fontWeight: isHighlightLine ? 700 : 400 }}>
                   {idx + 1}
                 </span>
                 <span
                   style={{
                     color: isComment
                       ? "#8b949e"
-                      : isCommand
+                      : isKeyword
                       ? "#38bdf8"
+                      : line.includes("\"") || line.includes("'")
+                      ? "#a5d6ff"
                       : line.includes("--") || line.includes("-d") || line.includes("-p")
                       ? "#a78bfa"
                       : "#e6edf3",
-                    fontWeight: isCommand ? 600 : 400,
+                    fontWeight: isKeyword || isHighlightLine ? 600 : 400,
                   }}
                 >
                   {idx >= typedLines.length ? "" : visibleLine}
