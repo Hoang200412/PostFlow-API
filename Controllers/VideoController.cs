@@ -1,17 +1,22 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
 using Hangfire;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using PostFlow.Configuration;
 using PostFlow.Filters;
 using PostFlow.Models.DTOs.Requests;
 using PostFlow.Models.DTOs.Responses;
 using PostFlow.Services;
 using PostFlow.Services.Interfaces;
+using PostFlow.Services.StockVideo;
 
 namespace PostFlow.Controllers
 {
@@ -30,6 +35,9 @@ namespace PostFlow.Controllers
         private readonly IDubVideoJobManager _dubVideoJobManager;
         private readonly IVideoGenerationService _videoGenService;
         private readonly ITtsService _ttsService;
+        private readonly IStockVideoProvider _stockVideoProvider;
+        private readonly IMediaLibraryService _mediaLibrary;
+        private readonly StockVideoSettings _stockSettings;
 
         public VideoController(
             IVideoAssetService videoAssetService, 
@@ -41,7 +49,10 @@ namespace PostFlow.Controllers
             IVoiceoverJobManager voiceoverJobManager,
             IDubVideoJobManager dubVideoJobManager,
             IVideoGenerationService videoGenService,
-            ITtsService ttsService)
+            ITtsService ttsService,
+            IStockVideoProvider stockVideoProvider,
+            IMediaLibraryService mediaLibrary,
+            IOptions<StockVideoSettings> stockSettings)
         {
             _videoAssetService = videoAssetService;
             _scriptGenService = scriptGenService;
@@ -53,6 +64,9 @@ namespace PostFlow.Controllers
             _dubVideoJobManager = dubVideoJobManager;
             _videoGenService = videoGenService;
             _ttsService = ttsService;
+            _stockVideoProvider = stockVideoProvider;
+            _mediaLibrary = mediaLibrary;
+            _stockSettings = stockSettings.Value;
         }
 
         private string? GetCurrentUserId() =>
@@ -418,6 +432,33 @@ namespace PostFlow.Controllers
         {
             var voices = await _ttsService.GetVoicesAsync(activeOnly: true);
             return Ok(voices);
+        }
+
+        /// <summary>
+        /// Tìm kiếm video stock (Pexels hoặc thư viện nội bộ) phục vụ ghép lồng tiếng
+        /// </summary>
+        [HttpGet("stock/search")]
+        public async Task<IActionResult> SearchStockVideos([FromQuery] SearchStockVideoRequest request, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(GetCurrentUserId())) return Unauthorized();
+
+            if (string.Equals(_stockSettings.Provider, "Internal", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(_stockSettings.PexelsApiKey))
+            {
+                return Ok(await _mediaLibrary.SearchVideosAsync(request, cancellationToken));
+            }
+
+            try
+            {
+                var result = await _stockVideoProvider.SearchAsync(request, cancellationToken);
+                if (result.Items.Count > 0) return Ok(result);
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+
+            var fallback = await _mediaLibrary.SearchVideosAsync(request, cancellationToken);
+            fallback.FallbackUsed = true;
+            return Ok(fallback);
         }
     }
 }

@@ -70,10 +70,7 @@ public static class DependencyInjectionExtensions
         services.AddSingleton<IScriptJobManager, ScriptJobManager>();
         services.AddSingleton<IVoiceoverJobManager, VoiceoverJobManager>();
         services.AddSingleton<IDubVideoJobManager, DubVideoJobManager>();
-        services.AddSingleton<MotionVideoJobManager>();
-        services.AddScoped<IMotionVideoService, MotionVideoService>();
         services.AddScoped<IMediaLibraryService, MediaLibraryService>();
-        services.AddScoped<MotionVideoBackgroundJobs>();
         services.AddSingleton<ExplainerVideoJobManager>();
         services.AddSingleton<ExplainerToolLocator>();
         services.AddScoped<IGeminiClient, GeminiClient>();
